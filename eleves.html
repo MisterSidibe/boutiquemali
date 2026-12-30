@@ -1,0 +1,248 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Espace élève</title>
+<style>
+  :root { --vert:#0F6E56; --vert2:#E1F5EE; --texte:#1d1d1b; --gris:#6b6b66; --bord:#e3e2dc; --fond:#f7f6f2; --rouge:#A32D2D; --rouge2:#FCEBEB; --ambre:#854F0B; --ambre2:#FAEEDA; --bleu:#185FA5; --bleu2:#E6F1FB; }
+  * { box-sizing:border-box; }
+  body { margin:0; font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; color:var(--texte); background:var(--fond); font-size:16px; }
+  header { background:var(--vert); color:#fff; padding:12px 16px 10px; position:sticky; top:0; z-index:5; }
+  header h1 { margin:0; font-size:19px; font-weight:600; }
+  header p { margin:2px 0 0; font-size:13px; opacity:.9; }
+  nav { display:flex; gap:6px; margin-top:10px; overflow-x:auto; }
+  nav button { flex:none; background:rgba(255,255,255,.16); color:#fff; border:0; border-radius:18px; padding:8px 12px; font:inherit; font-size:14px; }
+  nav button.on { background:#fff; color:var(--vert); font-weight:600; }
+  main { max-width:640px; margin:0 auto; padding:12px 12px 60px; }
+  h2 { margin:0 0 8px; font-size:18px; }
+  h3 { margin:14px 0 6px; font-size:14px; color:var(--gris); font-weight:600; text-transform:uppercase; letter-spacing:.03em; }
+  .carte { background:#fff; border:1px solid var(--bord); border-radius:12px; padding:14px; margin-bottom:12px; }
+  input, select, textarea { width:100%; font:inherit; padding:11px 12px; border:1px solid var(--bord); border-radius:10px; background:#fff; color:inherit; }
+  label.c { display:block; font-size:14px; color:var(--gris); margin:12px 0 4px; }
+  .bouton { display:block; width:100%; padding:14px; border:0; border-radius:12px; background:var(--vert); color:#fff; font:inherit; font-weight:600; font-size:17px; margin-top:14px; }
+  .msg { padding:10px 12px; border-radius:10px; margin-top:10px; font-size:15px; }
+  .msg.err { background:var(--rouge2); color:var(--rouge); }
+  .msg.ok { background:var(--vert2); color:var(--vert); }
+  .chiffres { display:grid; grid-template-columns:repeat(2,1fr); gap:8px; margin:8px 0; }
+  .chiffre { background:var(--fond); border-radius:10px; padding:12px; text-align:center; }
+  .chiffre b { display:block; font-size:24px; font-weight:600; }
+  .chiffre span { font-size:13px; color:var(--gris); }
+  .ligne { display:flex; justify-content:space-between; align-items:center; gap:8px; padding:9px 0; border-bottom:1px solid var(--bord); font-size:15px; }
+  .ligne:last-child { border-bottom:0; }
+  .ligne small { color:var(--gris); display:block; font-size:13px; }
+  .ligne b { white-space:nowrap; }
+  .tag { display:inline-block; font-size:12px; padding:2px 8px; border-radius:10px; background:var(--bleu2); color:var(--bleu); margin-left:4px; }
+  .tag.exam { background:var(--rouge2); color:var(--rouge); }
+  .tag.devoir { background:var(--ambre2); color:var(--ambre); }
+  .bon { color:var(--vert); } .faible { color:var(--rouge); }
+  .dans { font-size:13px; color:var(--gris); white-space:nowrap; }
+  .barre { height:8px; background:var(--fond); border-radius:4px; overflow:hidden; margin-top:4px; }
+  .barre i { display:block; height:100%; background:var(--vert); }
+  svg text { font-family:inherit; }
+  .vide { color:var(--gris); }
+  .cache { display:none; }
+</style>
+</head>
+<body>
+<header>
+  <h1 id="titre">Espace élève</h1>
+  <p id="sous">Mes notes, mes moyennes, mes devoirs et examens</p>
+  <nav id="nav" class="cache">
+    <button data-v="resume" class="on">Résumé</button><button data-v="notes">Notes</button><button data-v="avenir">À venir</button>
+    <button data-v="progression">Progression</button><button data-v="contact">Mes professeurs</button>
+  </nav>
+</header>
+<main>
+  <div class="carte" id="connexion">
+    <h2>Entrer</h2>
+    <label class="c" for="mat">Mon matricule</label><input id="mat" autocapitalize="characters" placeholder="ex. E20260001">
+    <label class="c" for="pin">Mon code (donné par l'école)</label><input id="pin" type="password" autocomplete="current-password">
+    <button class="bouton" id="entrer">Entrer</button>
+    <div id="msg"></div>
+  </div>
+  <div id="vue"></div>
+</main>
+<script>
+const SERVEUR = "https://rykyammsstbgztffmcju.supabase.co";
+const CLE_ANON = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InJ5a3lhbW1zc3RiZ3p0ZmZtY2p1Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTg0ODI4NDUsImV4cCI6MjExNDA1ODg0NX0.6cC_VOgwbg4Hj0GZQtjbS9X8x7NQwa8GuX2AI6XvrUw";
+
+const $ = id => document.getElementById(id);
+const params = new URLSearchParams(location.search);
+const essai = params.get("serveur") && /^http:\/\/(127\.0\.0\.1|localhost)(:\d+)?$/.test(params.get("serveur"));
+const serveur = essai ? params.get("serveur") : SERVEUR;
+const cle = essai ? (params.get("cle") || CLE_ANON) : CLE_ANON;
+const slug = params.get("b");
+let mat = "", pin = "", d = null, maj = null, vueActive = "resume";
+function el(tag, props, ...enfants) { const e = document.createElement(tag); Object.assign(e, props || {}); for (const x of enfants) if (x != null) e.append(x); return e; }
+async function rpc(fn, corps) {
+  const r = await fetch(serveur.replace(/\/+$/, "") + "/rest/v1/rpc/" + fn, { method: "POST",
+    headers: { "apikey": cle, "Authorization": "Bearer " + cle, "Content-Type": "application/json" }, body: JSON.stringify(corps) });
+  if (!r.ok) throw new Error("Le serveur ne répond pas. Vérifiez votre connexion internet.");
+  return r.json();
+}
+const ERREURS = { inconnu: "Ce matricule n'a pas encore accès : demandez votre code à l'école.", pin: "Code incorrect.", bloque: "Trop d'essais : réessayez dans 1 heure.",
+  objet: "Écrivez pourquoi vous voulez voir le professeur.", enseignant: "Choisissez un de vos professeurs.", quand: "Choisissez une date dans les 60 jours.", trop: "Trop de demandes aujourd'hui." };
+const erreur = r => ERREURS[r.erreur] || ("Erreur : " + r.erreur);
+const v = x => x == null ? "—" : String(Math.round(x * 100) / 100).replace(".", ",");
+const sur20 = n => n.note == null ? null : n.note * 20 / n.sur;
+function jour(s) { const [y, m, j] = s.slice(0, 10).split("-").map(Number); const t = new Date(Date.UTC(y, m - 1, j, 12)).toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "long", timeZone: "UTC" }); return t.charAt(0).toUpperCase() + t.slice(1); }
+function dansJours(s) {
+  const auj = new Date().toLocaleDateString("fr-CA", { timeZone: "Africa/Bamako" });
+  const n = Math.round((Date.UTC(...s.split("-").map((x, i) => i === 1 ? x - 1 : +x)) - Date.UTC(...auj.split("-").map((x, i) => i === 1 ? x - 1 : +x))) / 86400000);
+  return n === 0 ? "aujourd'hui" : n === 1 ? "demain" : n < 0 ? "il y a " + (-n) + " j" : "dans " + n + " jours";
+}
+const couleur = x => x == null ? "" : x >= 10 ? "bon" : "faible";
+
+async function entrer() {
+  mat = $("mat").value; pin = $("pin").value;
+  $("entrer").disabled = true;
+  try {
+    const r = await rpc("bel_eleve_espace", { p_slug: slug, p_matricule: mat, p_pin: pin });
+    if (r.erreur) { $("msg").replaceChildren(el("div", { className: "msg err", textContent: erreur(r) })); return; }
+    d = r.donnees; maj = r.maj;
+    $("connexion").classList.add("cache"); $("nav").classList.remove("cache");
+    $("titre").textContent = d.nom; $("sous").textContent = "Classe " + d.classe + " — " + d.ecole;
+    afficher();
+  } catch (e) { $("msg").replaceChildren(el("div", { className: "msg err", textContent: e.message })); }
+  finally { $("entrer").disabled = false; }
+}
+$("entrer").onclick = entrer;
+$("pin").addEventListener("keydown", e => { if (e.key === "Enter") entrer(); });
+for (const b of document.querySelectorAll("#nav button")) b.onclick = () => { vueActive = b.dataset.v; for (const x of document.querySelectorAll("#nav button")) x.classList.toggle("on", x === b); afficher(); };
+
+function afficher() {
+  const z = $("vue"); z.replaceChildren();
+  ({ resume, notes, avenir, progression, contact })[vueActive](z);
+  z.append(el("p", { className: "vide", textContent: "Mis à jour par l'école : " + new Date(maj).toLocaleString("fr-FR") }));
+}
+function trimCourant() { return d.trimestres.find(t => t.t === d.trimestre) || d.trimestres[0]; }
+
+function resume(z) {
+  const t = trimCourant();
+  const c = el("div", { className: "carte" }, el("h2", { textContent: t.t + (t.t === 1 ? "er" : "e") + " trimestre" }),
+    el("div", { className: "chiffres" },
+      el("div", { className: "chiffre" }, el("b", { className: couleur(t.moyenne), textContent: t.moyenne == null ? "—" : v(t.moyenne) + "/20" }), el("span", { textContent: "moyenne du trimestre" })),
+      el("div", { className: "chiffre" }, el("b", { textContent: t.rang || "—" }), el("span", { textContent: "rang dans la classe" })),
+      el("div", { className: "chiffre" }, el("b", { className: couleur(d.annuelle), textContent: d.annuelle == null ? "—" : v(d.annuelle) + "/20" }), el("span", { textContent: "moyenne de l'année" })),
+      el("div", { className: "chiffre" }, el("b", { textContent: d.rang_annuel || "—" }), el("span", { textContent: "rang de l'année" }))));
+  if (t.observation) c.append(el("h3", { textContent: "Observation" }), el("div", { textContent: t.observation }));
+  // prochains
+  const prochains = [...(d.avenir || []).map(x => ({ date: x.date, txt: x.matiere + " — " + x.type, cls: "exam" })),
+                     ...(d.devoirs || []).filter(x => x.pour_le >= new Date().toLocaleDateString("fr-CA", { timeZone: "Africa/Bamako" })).map(x => ({ date: x.pour_le, txt: x.matiere + " — " + x.titre, cls: "devoir" }))]
+                    .sort((a, b) => a.date.localeCompare(b.date)).slice(0, 4);
+  c.append(el("h3", { textContent: "Bientôt" }));
+  if (!prochains.length) c.append(el("p", { className: "vide", textContent: "Rien de prévu pour le moment." }));
+  for (const p of prochains) c.append(el("div", { className: "ligne" }, el("div", {}, p.txt, el("small", { textContent: jour(p.date) })), el("span", { className: "tag " + p.cls, textContent: dansJours(p.date) })));
+  z.append(c);
+  // moyennes par matière
+  const cm = el("div", { className: "carte" }, el("h2", { textContent: "Moyennes par matière" }));
+  if (!t.matieres.length) cm.append(el("p", { className: "vide", textContent: "Pas encore de note ce trimestre." }));
+  for (const m of t.matieres) cm.append(el("div", { className: "ligne" }, el("div", { style: "flex:1" }, m.matiere, el("small", { textContent: "coefficient " + v(m.coef) }),
+    el("div", { className: "barre" }, el("i", { style: "width:" + Math.min(100, m.moyenne * 5) + "%" }))), el("b", { className: couleur(m.moyenne), textContent: v(m.moyenne) + "/20" })));
+  if (t.matieres.length) {
+    const s = t.matieres.reduce((a, m) => a + m.moyenne * m.coef, 0), k = t.matieres.reduce((a, m) => a + m.coef, 0);
+    cm.append(el("div", { className: "vide", textContent: "Moyenne générale = somme (moyenne × coefficient) ÷ somme des coefficients = " + v(s) + " ÷ " + v(k) + " = " + v(s / k) + "/20" }));
+  }
+  z.append(cm);
+}
+function notes(z) {
+  const l = d.notes || [];
+  const c = el("div", { className: "carte" }, el("h2", { textContent: "Toutes mes notes" }));
+  if (!l.length) c.append(el("p", { className: "vide", textContent: "Pas encore de note envoyée." }));
+  const parMat = {};
+  for (const n of l) (parMat[n.matiere] = parMat[n.matiere] || []).push(n);
+  for (const m of Object.keys(parMat).sort()) {
+    c.append(el("h3", { textContent: m }));
+    for (const n of parMat[m].slice().reverse()) {
+      const x = sur20(n);
+      c.append(el("div", { className: "ligne" }, el("div", {}, n.type + (n.titre ? " — " + n.titre : ""), el("small", { textContent: jour(n.date) + " · coef " + v(n.coef) + " · " + n.trimestre + (n.trimestre === 1 ? "er" : "e") + " trim." + (n.appreciation ? " · " + n.appreciation : "") })),
+        el("b", { className: couleur(x), textContent: n.note == null ? "absent" : v(n.note) + "/" + v(n.sur) })));
+    }
+  }
+  z.append(c);
+}
+function avenir(z) {
+  const auj = new Date().toLocaleDateString("fr-CA", { timeZone: "Africa/Bamako" });
+  const c = el("div", { className: "carte" }, el("h2", { textContent: "Examens et compositions à venir" }));
+  if (!(d.avenir || []).length) c.append(el("p", { className: "vide", textContent: "Aucun examen programmé." }));
+  for (const x of d.avenir || []) c.append(el("div", { className: "ligne" }, el("div", {}, x.matiere + " — " + x.type + (x.titre ? " (" + x.titre + ")" : ""), el("small", { textContent: jour(x.date) + " · coef " + v(x.coef) })),
+    el("span", { className: "tag exam", textContent: dansJours(x.date) })));
+  z.append(c);
+  const cd = el("div", { className: "carte" }, el("h2", { textContent: "Devoirs" }));
+  const dv = (d.devoirs || []).slice().sort((a, b) => a.pour_le.localeCompare(b.pour_le));
+  const aFaire = dv.filter(x => x.pour_le >= auj), passes = dv.filter(x => x.pour_le < auj).reverse();
+  if (!dv.length) cd.append(el("p", { className: "vide", textContent: "Pas de devoir." }));
+  if (aFaire.length) cd.append(el("h3", { textContent: "À faire" }));
+  for (const x of aFaire) cd.append(el("div", { className: "ligne" }, el("div", {}, x.matiere + " — " + x.titre, el("small", { textContent: "pour " + jour(x.pour_le) + (x.consigne ? " — " + x.consigne : "") })),
+    el("span", { className: "tag devoir", textContent: dansJours(x.pour_le) })));
+  if (passes.length) cd.append(el("h3", { textContent: "Déjà rendus" }));
+  for (const x of passes) cd.append(el("div", { className: "ligne" }, el("div", {}, x.matiere + " — " + x.titre, el("small", { textContent: jour(x.pour_le) })), el("span", { className: "dans", textContent: dansJours(x.pour_le) })));
+  z.append(cd);
+}
+/** Courbe : chaque note ramenée sur 20, dans l'ordre, et la ligne des 10/20. */
+function progression(z) {
+  const l = (d.notes || []).filter(n => n.note != null);
+  const c = el("div", { className: "carte" }, el("h2", { textContent: "Ma progression" }));
+  const tr = d.trimestres.filter(t => t.moyenne != null);
+  c.append(el("h3", { textContent: "Moyenne par trimestre" }));
+  if (!tr.length) c.append(el("p", { className: "vide", textContent: "Pas encore de moyenne." }));
+  for (const t of d.trimestres) c.append(el("div", { className: "ligne" }, el("div", { style: "flex:1" }, t.t + (t.t === 1 ? "er" : "e") + " trimestre" + (t.rang ? " — rang " + t.rang : ""),
+    el("div", { className: "barre" }, el("i", { style: "width:" + (t.moyenne == null ? 0 : Math.min(100, t.moyenne * 5)) + "%" }))), el("b", { className: couleur(t.moyenne), textContent: t.moyenne == null ? "—" : v(t.moyenne) + "/20" })));
+  if (l.length >= 2) {
+    const W = 600, H = 220, g = 34, pas = (W - 2 * g) / (l.length - 1), y = x => H - g - (x / 20) * (H - 2 * g);
+    const ns = "http://www.w3.org/2000/svg", svg = document.createElementNS(ns, "svg");
+    svg.setAttribute("viewBox", "0 0 " + W + " " + H); svg.setAttribute("width", "100%"); svg.setAttribute("role", "img"); svg.setAttribute("aria-label", "Courbe de mes notes sur 20");
+    const ajout = (t, a) => { const e = document.createElementNS(ns, t); for (const k in a) e.setAttribute(k, a[k]); svg.append(e); return e; };
+    for (const r of [0, 10, 20]) { ajout("line", { x1: g, x2: W - g, y1: y(r), y2: y(r), stroke: r === 10 ? "#A32D2D" : "#e3e2dc", "stroke-dasharray": r === 10 ? "4 4" : "" });
+      ajout("text", { x: 4, y: y(r) + 4, "font-size": 12, fill: "#6b6b66" }).textContent = r; }
+    const pts = l.map((n, i) => [g + i * pas, y(sur20(n))]);
+    ajout("polyline", { points: pts.map(p => p.join(",")).join(" "), fill: "none", stroke: "#0F6E56", "stroke-width": 2 });
+    pts.forEach((p, i) => { const cc = ajout("circle", { cx: p[0], cy: p[1], r: 5, fill: "#0F6E56", stroke: "#fff", "stroke-width": 2 });
+      const t = document.createElementNS(ns, "title"); t.textContent = l[i].matiere + " " + l[i].type + " : " + v(sur20(l[i])) + "/20 (" + jour(l[i].date) + ")"; cc.append(t); });
+    c.append(el("h3", { textContent: "Toutes mes notes (sur 20), dans l'ordre" }), svg,
+             el("p", { className: "vide", textContent: "La ligne rouge, c'est 10/20. Touchez un point pour voir la note." }));
+    const prem = l.slice(0, Math.ceil(l.length / 2)).map(sur20), der = l.slice(Math.floor(l.length / 2)).map(sur20);
+    const m1 = prem.reduce((a, b) => a + b, 0) / prem.length, m2 = der.reduce((a, b) => a + b, 0) / der.length;
+    c.append(el("div", { className: "msg " + (m2 >= m1 ? "ok" : "err"), textContent: m2 > m1 + 0.25 ? "Tu progresses : " + v(m1) + " → " + v(m2) + "/20 en moyenne. Continue !" :
+      m2 < m1 - 0.25 ? "Attention, tes dernières notes baissent : " + v(m1) + " → " + v(m2) + "/20. Demande de l'aide à ton professeur." : "Tes notes sont stables (" + v(m2) + "/20)." }));
+  }
+  z.append(c);
+}
+function contact(z) {
+  const c = el("div", { className: "carte" }, el("h2", { textContent: "Mes professeurs" }));
+  const ens = d.enseignants || [];
+  if (!ens.length) c.append(el("p", { className: "vide", textContent: "L'école n'a pas encore indiqué vos professeurs." }));
+  for (const e of ens) c.append(el("div", { className: "ligne" }, el("div", {}, e.nom, el("small", { textContent: e.matiere }))));
+  z.append(c);
+  if (ens.length) {
+    const f = el("div", { className: "carte" }, el("h2", { textContent: "Demander un rendez-vous" }));
+    const sel = el("select", { id: "fEns" }); for (const e of ens) sel.append(el("option", { value: e.id, textContent: e.nom + " — " + e.matiere }));
+    const objet = el("input", { id: "fObjet", placeholder: "ex. Je n'ai pas compris l'exercice 4" }), msg = el("textarea", { id: "fMsg", rows: 3 }), quand = el("input", { id: "fQuand", type: "datetime-local" });
+    const zone = el("div");
+    const btn = el("button", { className: "bouton", textContent: "Envoyer la demande", onclick: async () => {
+      btn.disabled = true;
+      try {
+        const r = await rpc("bel_eleve_demander", { p_slug: slug, p_matricule: mat, p_pin: pin, p_enseignant: +sel.value, p_objet: objet.value, p_message: msg.value,
+          p_souhait: quand.value ? quand.value + ":00+00:00" : null });
+        zone.replaceChildren(el("div", { className: "msg " + (r.erreur ? "err" : "ok"), textContent: r.erreur ? erreur(r) : "Demande envoyée. La réponse du professeur apparaîtra ici." }));
+        if (!r.erreur) { objet.value = ""; msg.value = ""; }
+      } catch (e) { zone.replaceChildren(el("div", { className: "msg err", textContent: e.message })); }
+      btn.disabled = false;
+    } });
+    f.append(el("label", { className: "c", textContent: "Professeur" }), sel, el("label", { className: "c", textContent: "Pourquoi ?" }), objet,
+             el("label", { className: "c", textContent: "Message (facultatif)" }), msg, el("label", { className: "c", textContent: "Quand je voudrais (facultatif)" }), quand, btn, zone);
+    z.append(f);
+  }
+  const dm = d.demandes || [];
+  if (dm.length) {
+    const cr = el("div", { className: "carte" }, el("h2", { textContent: "Mes demandes" }));
+    for (const x of dm) cr.append(el("div", { className: "ligne" }, el("div", {}, x.enseignant + " — " + x.objet,
+      el("small", { textContent: jour(x.quand) + " à " + x.quand.slice(11, 16).replace(":", "h") + (x.reponse ? " — « " + x.reponse + " »" : "") })), el("b", { textContent: x.statut })));
+    z.append(cr);
+  }
+}
+if (!slug) $("msg").replaceChildren(el("div", { className: "msg err", textContent: "Lien incomplet : demandez le bon lien à l'école." }));
+</script>
+</body>
+</html>

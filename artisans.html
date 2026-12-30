@@ -1,0 +1,345 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Artisans & dépannage</title>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<style>
+  :root { --vert:#0F6E56; --vert2:#E1F5EE; --texte:#1d1d1b; --gris:#6b6b66; --bord:#e3e2dc; --fond:#f7f6f2; --rouge:#A32D2D; --ambre:#854F0B; --ambre2:#FAEEDA; }
+  * { box-sizing:border-box; }
+  body { margin:0; font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; color:var(--texte); background:var(--fond); font-size:16px; }
+  header { background:var(--vert); color:#fff; padding:12px 16px 10px; position:sticky; top:0; z-index:5; }
+  header h1 { margin:0; font-size:19px; font-weight:600; }
+  header p { margin:2px 0 0; font-size:13px; opacity:.9; }
+  nav { display:flex; gap:6px; margin-top:10px; }
+  nav button { flex:1; background:rgba(255,255,255,.16); color:#fff; border:0; border-radius:18px; padding:8px 6px; font:inherit; font-size:14px; }
+  nav button.on { background:#fff; color:var(--vert); font-weight:600; }
+  main { max-width:640px; margin:0 auto; padding:12px 12px 60px; }
+  h2 { margin:0 0 8px; font-size:18px; }
+  .carte { background:#fff; border:1px solid var(--bord); border-radius:12px; padding:14px; margin-bottom:12px; }
+  input, select, textarea { width:100%; font:inherit; padding:11px 12px; border:1px solid var(--bord); border-radius:10px; background:#fff; color:inherit; }
+  label.c { display:block; font-size:14px; color:var(--gris); margin:12px 0 4px; }
+  .art { display:flex; align-items:center; gap:10px; padding:10px 0; border-bottom:1px solid var(--bord); }
+  .art:last-child { border-bottom:0; }
+  .art .nom { flex:1; min-width:0; }
+  .art .nom b { display:block; font-weight:500; }
+  .art .nom span { font-size:14px; color:var(--gris); }
+  .pastille { display:inline-block; font-size:12px; padding:2px 8px; border-radius:10px; margin-left:4px; background:var(--vert2); color:var(--vert); }
+  .pastille.non { background:var(--ambre2); color:var(--ambre); }
+  .rond { width:46px; height:46px; flex:none; border-radius:50%; border:1px solid var(--bord); background:#fff; display:inline-flex; align-items:center; justify-content:center; text-decoration:none; color:var(--vert); font-size:12px; font-weight:600; padding:0; }
+  .bouton { display:block; width:100%; padding:14px; border:0; border-radius:12px; background:var(--vert); color:#fff; font:inherit; font-weight:600; font-size:17px; margin-top:14px; }
+  .bouton.urgent { background:var(--rouge); }
+  .msg { padding:10px 12px; border-radius:10px; margin-top:10px; font-size:15px; }
+  .msg.ok { background:var(--vert2); color:var(--vert); }
+  .msg.err { background:#FCEBEB; color:var(--rouge); }
+  .rdv { border-left:4px solid var(--vert); padding:8px 10px; margin:8px 0; background:var(--fond); border-radius:0 8px 8px 0; }
+  .rdv b { display:block; }
+  .jour { font-weight:600; margin-top:14px; color:var(--vert); }
+  .vide { color:var(--gris); }
+  .cache { display:none; }
+  #carte { height:340px; border-radius:12px; border:1px solid var(--bord); margin-top:10px; background:#eceae4; }
+  .grand { font-size:22px; font-weight:600; margin:4px 0; }
+  .etat { display:inline-block; padding:4px 10px; border-radius:12px; font-size:14px; background:var(--ambre2); color:var(--ambre); }
+  .etat.route { background:var(--vert2); color:var(--vert); }
+  .petitbouton { padding:9px 12px; border-radius:10px; border:1px solid var(--vert); background:#fff; color:var(--vert); font:inherit; font-size:15px; margin:8px 6px 0 0; }
+  .partage { background:var(--vert2); color:var(--vert); border-radius:10px; padding:10px; margin-top:8px; font-size:14px; }
+</style>
+</head>
+<body>
+<header>
+  <h1 id="titre">Artisans & dépannage</h1>
+  <p id="sous">Plombiers, électriciens, mécaniciens… près de chez vous</p>
+  <nav><button id="tabTrouver" class="on">Trouver</button><button id="tabPanne">Dépannage</button><button id="tabArtisan">Je suis artisan</button><button id="tabTaxi">Taxi & transport</button></nav>
+</header>
+<main>
+  <!-- TROUVER UN ARTISAN -->
+  <section id="vTrouver">
+    <div class="carte">
+      <label class="c" for="metier">Métier</label>
+      <select id="metier"></select>
+      <label class="c" for="quartier">Votre quartier (facultatif)</label>
+      <input id="quartier" placeholder="ex. Kalaban, Djalakorodji…">
+    </div>
+    <div class="carte"><div id="liste"><p class="vide">Chargement…</p></div></div>
+    <div class="carte cache" id="formRdv">
+      <h2 id="rdvTitre">Prendre rendez-vous</h2>
+      <label class="c" for="rNom">Votre nom</label><input id="rNom" autocomplete="name">
+      <label class="c" for="rTel">Votre téléphone</label><input id="rTel" inputmode="tel" autocomplete="tel">
+      <label class="c" for="rLieu">Où ? (quartier, rue, repère)</label><input id="rLieu">
+      <label class="c" for="rProb">Le travail à faire</label><textarea id="rProb" rows="3"></textarea>
+      <label class="c" for="rQuand">Quand ?</label><input id="rQuand" type="datetime-local">
+      <button class="bouton" id="rEnvoyer">Demander le rendez-vous</button>
+      <div id="rMsg"></div>
+    </div>
+  </section>
+
+  <!-- DÉPANNAGE URGENT -->
+  <section id="vPanne" class="cache">
+    <div class="carte">
+      <h2>En panne ? On envoie quelqu'un</h2>
+      <p class="vide">Votre demande part tout de suite aux artisans disponibles. On vous rappelle.</p>
+      <label class="c" for="pMetier">Qui faut-il ?</label><select id="pMetier"></select>
+      <label class="c" for="pLieu">Où êtes-vous ? (route, quartier, repère)</label><input id="pLieu" placeholder="ex. Route de Kati, après le pont">
+      <label class="c" for="pProb">Le problème</label><textarea id="pProb" rows="3" placeholder="ex. La voiture ne démarre plus"></textarea>
+      <label class="c" for="pNom">Votre nom</label><input id="pNom" autocomplete="name">
+      <label class="c" for="pTel">Votre téléphone</label><input id="pTel" inputmode="tel" autocomplete="tel">
+      <button class="bouton urgent" id="pEnvoyer">Envoyer la demande de dépannage</button>
+      <button class="bouton" id="pPosition" style="background:#fff;color:var(--vert);border:1px solid var(--vert)">Ajouter ma position (GPS)</button>
+      <div id="pMsg"></div>
+    </div>
+  </section>
+
+  <!-- SUIVI : le client voit où est l'artisan -->
+  <section id="vSuivi" class="cache">
+    <div class="carte">
+      <div id="sEtat" class="etat">…</div>
+      <div class="grand" id="sTitre"></div>
+      <div id="sInfos" class="vide"></div>
+      <div id="carte"></div>
+      <a id="sGoogle" class="petitlien" target="_blank" rel="noopener"></a>
+    </div>
+  </section>
+
+  <!-- ESPACE ARTISAN -->
+  <section id="vArtisan" class="cache">
+    <div class="carte" id="aConnexion">
+      <h2>Mes rendez-vous</h2>
+      <label class="c" for="aTel">Mon numéro</label><input id="aTel" inputmode="tel" autocomplete="tel">
+      <label class="c" for="aPin">Mon code (donné par l'agence)</label><input id="aPin" type="password" autocomplete="current-password">
+      <button class="bouton" id="aEntrer">Voir mes rendez-vous</button>
+      <div id="aMsg"></div>
+    </div>
+    <div class="carte cache" id="aAgenda"></div>
+  </section>
+</main>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script>
+const SERVEUR = "https://rykyammsstbgztffmcju.supabase.co";
+// (carte : Leaflet + OpenStreetMap ; si elles ne se chargent pas, un lien Google Maps reste)
+const CLE_ANON = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InJ5a3lhbW1zc3RiZ3p0ZmZtY2p1Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTg0ODI4NDUsImV4cCI6MjExNDA1ODg0NX0.6cC_VOgwbg4Hj0GZQtjbS9X8x7NQwa8GuX2AI6XvrUw";
+
+const $ = id => document.getElementById(id);
+const params = new URLSearchParams(location.search);
+const essai = params.get("serveur") && /^http:\/\/(127\.0\.0\.1|localhost)(:\d+)?$/.test(params.get("serveur"));
+const serveur = essai ? params.get("serveur") : SERVEUR;
+const cle = essai ? (params.get("cle") || CLE_ANON) : CLE_ANON;
+const slug = params.get("b");
+const TZ = "Africa/Bamako";
+let artisans = [], choisi = null, gps = "";
+function el(tag, props, ...enfants) { const e = document.createElement(tag); Object.assign(e, props || {}); for (const x of enfants) if (x != null) e.append(x); return e; }
+async function rpc(fn, corps) {
+  const r = await fetch(serveur.replace(/\/+$/, "") + "/rest/v1/rpc/" + fn, { method: "POST",
+    headers: { "apikey": cle, "Authorization": "Bearer " + cle, "Content-Type": "application/json" }, body: JSON.stringify(corps) });
+  if (!r.ok) throw new Error("Le serveur ne répond pas. Vérifiez votre connexion internet.");
+  return r.json();
+}
+const ERREURS = { introuvable: "Cette agence n'existe pas (vérifiez le lien).", tel: "Numéro de téléphone incorrect (8 chiffres).", champs: "Remplissez votre nom, le lieu et le problème.",
+  quand: "Choisissez une date à venir (dans les 60 jours).", trop: "Trop de demandes. Appelez directement l'artisan.", pin: "Code incorrect.",
+  bloque: "Trop d'essais : réessayez dans 1 heure.", inconnu: "Ce numéro n'a pas encore de code : demandez-le à l'agence.", type: "Demande invalide.",
+  suivi: "Ce déplacement n'est plus suivi.", fini: "Ce déplacement est déjà terminé.", position: "Position invalide." };
+const erreur = r => ERREURS[r.erreur] || ("Erreur : " + r.erreur);
+function message(zone, texte, ok) { $(zone).replaceChildren(el("div", { className: "msg " + (ok ? "ok" : "err"), textContent: texte })); }
+const tel8 = t => (t || "").replace(/[^0-9]/g, "").replace(/^00/, "").replace(/^223(?=\d{8}$)/, "");
+const intl = t => "223" + tel8(t);
+const hh = d => d.toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" }).replace(":", "h");
+
+function onglet(n) {
+  for (const [b, v] of [["tabTrouver", "vTrouver"], ["tabPanne", "vPanne"], ["tabArtisan", "vArtisan"]]) {
+    $(b).classList.toggle("on", b === n); $(v).classList.toggle("cache", b !== n);
+  }
+}
+$("tabTrouver").onclick = () => onglet("tabTrouver");
+$("tabPanne").onclick = () => onglet("tabPanne");
+$("tabArtisan").onclick = () => onglet("tabArtisan");
+$("tabTaxi").onclick = () => { location.href = "courses.html?b=" + encodeURIComponent(slug) + (essai ? "&serveur=" + encodeURIComponent(serveur) + "&cle=" + encodeURIComponent(cle) : ""); };
+
+function couvre(a, q) {
+  if (!q || !a.zones) return true;
+  q = q.toLowerCase();
+  return a.zones.split(",").some(z => z.trim() && (q.includes(z.trim().toLowerCase()) || z.trim().toLowerCase().includes(q)));
+}
+function afficher() {
+  const m = $("metier").value, q = $("quartier").value.trim();
+  const l = artisans.filter(a => (!m || a.metier === m) && couvre(a, q));
+  const zone = $("liste"); zone.replaceChildren();
+  if (!l.length) { zone.append(el("p", { className: "vide", textContent: "Personne pour ce métier dans ce quartier. Essayez sans quartier, ou demandez un dépannage." })); return; }
+  for (const a of l) {
+    const wa = el("a", { className: "rond", href: "https://wa.me/" + intl(a.tel) + "?text=" + encodeURIComponent("Bonjour " + a.nom + ", j'ai besoin d'un " + a.metier.toLowerCase() + "."), target: "_blank", rel: "noopener", textContent: "WA", title: "WhatsApp" });
+    const ap = el("a", { className: "rond", href: "tel:+" + intl(a.tel), textContent: "Appel", title: "Appeler" });
+    const rv = el("button", { className: "rond", textContent: "RDV", title: "Rendez-vous", onclick: () => ouvrirRdv(a) });
+    zone.append(el("div", { className: "art" },
+      el("div", { className: "nom" }, el("b", { textContent: a.nom }), el("span", { textContent: a.metier + (a.zones ? " — " + a.zones : "") }),
+         el("span", { className: "pastille" + (a.dispo ? "" : " non"), textContent: a.dispo ? "disponible" : "occupé" })), ap, wa, rv));
+  }
+}
+function ouvrirRdv(a) {
+  choisi = a; $("formRdv").classList.remove("cache"); $("rdvTitre").textContent = "Rendez-vous avec " + a.nom; $("rMsg").replaceChildren();
+  const d = new Date(Date.now() + 86400000); d.setHours(9, 0, 0, 0);
+  if (!$("rQuand").value) $("rQuand").value = new Date(d - d.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
+  $("formRdv").scrollIntoView({ behavior: "smooth" });
+}
+$("metier").onchange = afficher; $("quartier").oninput = afficher;
+
+$("rEnvoyer").onclick = async () => {
+  if (!choisi) return;
+  const v = $("rQuand").value;
+  if (!v) return message("rMsg", ERREURS.quand, false);
+  $("rEnvoyer").disabled = true;
+  try {
+    // l'heure tapée est l'heure de Bamako (GMT)
+    const r = await rpc("bel_artisan_demander", { p_slug: slug, p_type: "RDV", p_metier: choisi.metier, p_artisan_tel: choisi.tel, p_client: $("rNom").value, p_tel: $("rTel").value,
+      p_lieu: $("rLieu").value, p_probleme: $("rProb").value, p_quand: v + ":00+00:00" });
+    if (r.erreur) message("rMsg", erreur(r), false);
+    else message("rMsg", "Demande n°" + r.numero + " envoyée. L'agence vous rappelle pour confirmer l'heure avec " + choisi.nom + ".", true);
+  } catch (e) { message("rMsg", e.message, false); }
+  $("rEnvoyer").disabled = false;
+};
+$("pPosition").onclick = () => {
+  if (!navigator.geolocation) return message("pMsg", "Votre téléphone ne donne pas la position. Écrivez le lieu.", false);
+  navigator.geolocation.getCurrentPosition(p => {
+    gps = " https://maps.google.com/?q=" + p.coords.latitude.toFixed(5) + "," + p.coords.longitude.toFixed(5);
+    message("pMsg", "Position ajoutée : l'artisan pourra vous trouver sur la carte.", true);
+  }, () => message("pMsg", "Position refusée. Écrivez bien le lieu.", false), { enableHighAccuracy: true, timeout: 15000 });
+};
+$("pEnvoyer").onclick = async () => {
+  $("pEnvoyer").disabled = true;
+  try {
+    const r = await rpc("bel_artisan_demander", { p_slug: slug, p_type: "DEPANNAGE", p_metier: $("pMetier").value, p_artisan_tel: null, p_client: $("pNom").value, p_tel: $("pTel").value,
+      p_lieu: ($("pLieu").value + gps).trim(), p_probleme: $("pProb").value, p_quand: null });
+    if (r.erreur) message("pMsg", erreur(r), false);
+    else message("pMsg", "Demande de dépannage n°" + r.numero + " envoyée ! Les artisans disponibles sont prévenus. Gardez votre téléphone allumé.", true);
+  } catch (e) { message("pMsg", e.message, false); }
+  $("pEnvoyer").disabled = false;
+};
+
+$("aEntrer").onclick = async () => {
+  $("aEntrer").disabled = true;
+  try {
+    const r = await rpc("bel_artisan_agenda", { p_slug: slug, p_tel: $("aTel").value, p_pin: $("aPin").value });
+    if (r.erreur) { message("aMsg", erreur(r), false); $("aEntrer").disabled = false; return; }
+    monTel = $("aTel").value; monPin = $("aPin").value;
+    $("aPin").value = ""; $("aMsg").replaceChildren();
+    const z = $("aAgenda"); z.classList.remove("cache"); z.replaceChildren(el("h2", { textContent: r.nom + " — " + r.metier }));
+    const l = (r.agenda || []).slice().sort((a, b) => a.debut.localeCompare(b.debut));
+    if (!l.length) z.append(el("p", { className: "vide", textContent: "Aucun rendez-vous pour les 14 prochains jours." }));
+    let jour = "";
+    for (const x of l) {
+      const [d, h] = x.debut.split(" ");
+      const [y, mo, j] = d.split("-").map(Number);
+      const lib = new Date(Date.UTC(y, mo - 1, j, 12)).toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "long", timeZone: "UTC" });
+      if (lib !== jour) { jour = lib; z.append(el("div", { className: "jour", textContent: lib.charAt(0).toUpperCase() + lib.slice(1) })); }
+      const fin = x.fin ? " à " + x.fin.split(" ")[1].replace(":", "h") : "";
+      const bloc = el("div", { className: "rdv" }, el("b", { textContent: h.replace(":", "h") + fin + " — " + x.client + (x.type === "DEPANNAGE" ? " (dépannage)" : "") }),
+        el("div", { textContent: x.lieu.replace(/ ?https:\/\/maps\.google\.com\/\?q=\S+/, "") }), el("div", { textContent: x.probleme }),
+        el("a", { href: "tel:+" + intl(x.tel), textContent: "Appeler " + x.tel }));
+      const gpsClient = (x.lieu.match(/q=(-?\d+\.\d+),(-?\d+\.\d+)/) || []);
+      if (gpsClient.length) bloc.append(document.createTextNode("  "), el("a", { href: "https://www.google.com/maps/dir/?api=1&destination=" + gpsClient[1] + "," + gpsClient[2], target: "_blank", rel: "noopener", textContent: "Itinéraire" }));
+      if (x.suivi) {
+        const zoneP = el("div");
+        bloc.append(el("div", {},
+          el("button", { className: "petitbouton", textContent: "Je pars (le client me suit)", onclick: () => partir(x.suivi, zoneP) }),
+          el("button", { className: "petitbouton", textContent: "Je suis arrivé", onclick: () => arrive(x.suivi, zoneP) })), zoneP);
+      }
+      z.append(bloc);
+    }
+    z.append(el("p", { className: "vide", textContent: "Mis à jour par l'agence : " + new Date(r.maj).toLocaleString("fr-FR") }));
+  } catch (e) { message("aMsg", e.message, false); }
+  $("aEntrer").disabled = false;
+};
+
+// ---------------- l'artisan partage sa position pendant le trajet
+let suiviEnCours = null, guet = null, derniereEnvoi = 0, monTel = "", monPin = "";
+async function envoyer(jeton, action, p) {
+  return rpc("bel_suivi_artisan", { p_slug: slug, p_tel: monTel, p_pin: monPin, p_jeton: jeton, p_action: action,
+    p_lat: p ? p.coords.latitude : null, p_lon: p ? p.coords.longitude : null, p_vitesse: p && p.coords.speed != null ? p.coords.speed * 3.6 : null });
+}
+function partir(jeton, zone) {
+  if (!navigator.geolocation) { zone.replaceChildren(el("div", { className: "msg err", textContent: "Ce téléphone ne donne pas la position." })); return; }
+  zone.replaceChildren(el("div", { className: "partage", textContent: "Recherche de votre position…" }));
+  navigator.geolocation.getCurrentPosition(async p => {
+    const r = await envoyer(jeton, "DEPART", p);
+    if (r.erreur) { zone.replaceChildren(el("div", { className: "msg err", textContent: erreur(r) })); return; }
+    suiviEnCours = jeton; derniereEnvoi = Date.now();
+    if (guet != null) navigator.geolocation.clearWatch(guet);
+    guet = navigator.geolocation.watchPosition(async q => {
+      if (Date.now() - derniereEnvoi < 20000) return;
+      derniereEnvoi = Date.now();
+      try { await envoyer(suiviEnCours, "POSITION", q); zone.replaceChildren(el("div", { className: "partage", textContent: "Position envoyée à " + hh(new Date()) + ". Gardez cette page ouverte pendant le trajet." })); } catch (e) { }
+    }, () => {}, { enableHighAccuracy: true, maximumAge: 10000 });
+    zone.replaceChildren(el("div", { className: "partage", textContent: "Parti à " + hh(new Date()) + " : le client voit où vous êtes. Gardez cette page ouverte." }));
+  }, () => zone.replaceChildren(el("div", { className: "msg err", textContent: "Autorisez la position (GPS) pour que le client vous suive." })), { enableHighAccuracy: true, timeout: 20000 });
+}
+async function arrive(jeton, zone) {
+  if (guet != null) { navigator.geolocation.clearWatch(guet); guet = null; }
+  const r = await envoyer(jeton, "ARRIVE", null);
+  zone.replaceChildren(el("div", { className: r.erreur ? "msg err" : "partage", textContent: r.erreur ? erreur(r) : "Arrivée notée à " + hh(new Date()) + ". Votre position n'est plus envoyée." }));
+}
+
+// ---------------- le client suit l'artisan
+const suiviJeton = params.get("suivi");
+let carte = null, mArtisan = null, mClient = null;
+function km(a, b, c, d) { const R = 6371, r = x => x * Math.PI / 180; const x = Math.sin(r(c - a) / 2) ** 2 + Math.cos(r(a)) * Math.cos(r(c)) * Math.sin(r(d - b) / 2) ** 2; return 2 * R * Math.asin(Math.sqrt(x)); }
+async function suivre() {
+  try {
+    const s = await rpc("bel_suivi_voir", { p_slug: slug, p_jeton: suiviJeton });
+    if (s.erreur) { $("sEtat").textContent = "Lien expiré"; $("sTitre").textContent = "Ce suivi n'existe plus."; return; }
+    $("titre").textContent = s.boutique || "Suivi";
+    $("sous").textContent = "Suivi de " + (s.artisan || "l'artisan");
+    const infos = [];
+    if (s.statut === "PREVU") { $("sEtat").textContent = "Pas encore parti"; $("sEtat").className = "etat"; $("sTitre").textContent = (s.artisan || "L'artisan") + " va bientôt partir"; }
+    else if (s.statut === "EN_ROUTE") { $("sEtat").textContent = "En route"; $("sEtat").className = "etat route"; $("sTitre").textContent = (s.artisan || "L'artisan") + " arrive"; }
+    else if (s.statut === "ARRIVE") { $("sEtat").textContent = "Arrivé"; $("sEtat").className = "etat route"; $("sTitre").textContent = (s.artisan || "L'artisan") + " est arrivé à " + hh(new Date(s.arrivee)); }
+    else { $("sEtat").textContent = "Annulé"; $("sTitre").textContent = "Ce déplacement est annulé."; }
+    if (s.depart) infos.push("Parti à " + hh(new Date(s.depart)));
+    if (s.statut === "EN_ROUTE" && s.lat != null) {
+      const ilya = Math.max(0, Math.round((Date.now() - new Date(s.pos_t)) / 60000));
+      infos.push("position il y a " + (ilya < 1 ? "moins d'une minute" : ilya + " min"));
+      if (s.dest_lat != null) {
+        const d = km(s.lat, s.lon, s.dest_lat, s.dest_lon) * 1.3;          // la route n'est jamais droite
+        const v = s.vitesse != null && s.vitesse > 8 ? Math.min(s.vitesse, 60) : 25;   // km/h en ville
+        const min = Math.max(1, Math.round(d / v * 60));
+        infos.push("à environ " + (d < 1 ? Math.round(d * 1000) + " m" : d.toFixed(1).replace(".", ",") + " km"));
+        infos.push("arrivée vers " + hh(new Date(Date.now() + min * 60000)) + " (dans ~" + min + " min)");
+      }
+    }
+    $("sInfos").textContent = infos.join(" — ");
+    const lat = s.lat != null ? s.lat : s.dest_lat, lon = s.lat != null ? s.lon : s.dest_lon;
+    if (lat != null) { $("sGoogle").href = "https://www.google.com/maps?q=" + lat + "," + lon; $("sGoogle").textContent = "Ouvrir dans Google Maps"; }
+    if (window.L && lat != null) {
+      if (!carte) { carte = L.map("carte").setView([lat, lon], 14); L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", { maxZoom: 19, attribution: "© OpenStreetMap" }).addTo(carte); }
+      if (s.dest_lat != null) { if (!mClient) mClient = L.circleMarker([s.dest_lat, s.dest_lon], { radius: 9, color: "#A32D2D", fillOpacity: .9 }).addTo(carte).bindTooltip("Vous"); }
+      if (s.lat != null) {
+        if (!mArtisan) mArtisan = L.circleMarker([s.lat, s.lon], { radius: 11, color: "#0F6E56", fillOpacity: .9 }).addTo(carte).bindTooltip(s.artisan || "Artisan", { permanent: true });
+        else mArtisan.setLatLng([s.lat, s.lon]);
+        if (mClient) carte.fitBounds(L.latLngBounds([[s.lat, s.lon], [s.dest_lat, s.dest_lon]]).pad(0.3)); else carte.setView([s.lat, s.lon]);
+      } else if (mArtisan) { carte.removeLayer(mArtisan); mArtisan = null; }
+    } else if (lat == null) $("carte").replaceChildren(el("p", { className: "vide", style: "padding:12px", textContent: "La carte s'affichera quand l'artisan sera parti." }));
+    if (s.statut === "PREVU" || s.statut === "EN_ROUTE") setTimeout(suivre, 15000);
+  } catch (e) { $("sInfos").textContent = e.message; setTimeout(suivre, 30000); }
+}
+
+(async () => {
+  if (suiviJeton) {
+    document.querySelector("nav").classList.add("cache");
+    for (const v of ["vTrouver", "vPanne", "vArtisan"]) $(v).classList.add("cache");
+    $("vSuivi").classList.remove("cache");
+    suivre();
+    return;
+  }
+  if (!slug) { $("liste").replaceChildren(el("p", { className: "vide", textContent: "Lien incomplet : demandez le bon lien à l'agence." })); return; }
+  try {
+    const r = await rpc("bel_artisans_liste", { p_slug: slug });
+    if (!r.boutique) { $("liste").replaceChildren(el("p", { className: "vide", textContent: ERREURS.introuvable })); return; }
+    $("titre").textContent = r.boutique; document.title = r.boutique + " — artisans";
+    artisans = r.artisans || [];
+    const metiers = [...new Set(artisans.map(a => a.metier))].sort();
+    $("metier").replaceChildren(el("option", { value: "", textContent: "Tous les métiers" }), ...metiers.map(m => el("option", { value: m, textContent: m })));
+    $("pMetier").replaceChildren(...metiers.map(m => el("option", { value: m, textContent: m })));
+    afficher();
+    if (params.get("artisan") === "1") onglet("tabArtisan");
+  } catch (e) { $("liste").replaceChildren(el("p", { className: "vide", textContent: e.message })); }
+})();
+</script>
+</body>
+</html>

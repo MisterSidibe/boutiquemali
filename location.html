@@ -1,0 +1,173 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Location de vélos, motos, voitures</title>
+<style>
+  :root { --vert:#0F6E56; --vert2:#E1F5EE; --texte:#1d1d1b; --gris:#6b6b66; --bord:#e3e2dc; --fond:#f7f6f2; --rouge:#A32D2D; --rouge2:#FCEBEB; --ambre:#854F0B; --ambre2:#FAEEDA; }
+  * { box-sizing:border-box; }
+  body { margin:0; font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; color:var(--texte); background:var(--fond); font-size:16px; }
+  header { background:var(--vert); color:#fff; padding:12px 16px; position:sticky; top:0; z-index:5; }
+  header h1 { margin:0; font-size:19px; font-weight:600; }
+  header p { margin:2px 0 0; font-size:13px; opacity:.9; }
+  main { max-width:640px; margin:0 auto; padding:12px 12px 60px; }
+  h2 { margin:0 0 8px; font-size:18px; }
+  .carte { background:#fff; border:1px solid var(--bord); border-radius:12px; padding:14px; margin-bottom:12px; }
+  input, select { width:100%; font:inherit; padding:11px 12px; border:1px solid var(--bord); border-radius:10px; background:#fff; color:inherit; }
+  label.c { display:block; font-size:14px; color:var(--gris); margin:12px 0 4px; }
+  .bouton { display:block; width:100%; padding:14px; border:0; border-radius:12px; background:var(--vert); color:#fff; font:inherit; font-weight:600; font-size:17px; margin-top:14px; }
+  .bouton.second { background:#fff; color:var(--vert); border:1px solid var(--vert); }
+  .petit { padding:9px 16px; border-radius:10px; border:0; background:var(--vert); color:#fff; font:inherit; font-size:15px; font-weight:600; }
+  .petit:disabled { background:var(--bord); color:var(--gris); }
+  .msg { padding:10px 12px; border-radius:10px; margin-top:10px; font-size:15px; }
+  .msg.err { background:var(--rouge2); color:var(--rouge); }
+  .msg.ok { background:var(--vert2); color:var(--vert); }
+  .filtres { display:flex; gap:6px; overflow-x:auto; margin-bottom:10px; }
+  .filtres button { flex:none; padding:8px 14px; border-radius:18px; border:1px solid var(--bord); background:#fff; font:inherit; font-size:14px; }
+  .filtres button.on { background:var(--vert); color:#fff; border-color:var(--vert); }
+  .vehicule { display:flex; align-items:center; gap:10px; padding:10px 0; border-bottom:1px solid var(--bord); }
+  .vehicule:last-child { border-bottom:0; }
+  .vehicule .ic { width:44px; height:44px; border-radius:50%; background:var(--vert2); color:var(--vert); display:flex; align-items:center; justify-content:center; font-size:22px; flex:none; }
+  .vehicule .nom { flex:1; min-width:0; }
+  .vehicule .nom b { display:block; font-weight:500; }
+  .vehicule .nom span { font-size:13px; color:var(--gris); }
+  .code { font-size:44px; font-weight:700; letter-spacing:.12em; text-align:center; color:var(--vert); margin:6px 0; }
+  .grand { font-size:30px; font-weight:600; text-align:center; }
+  .vide { color:var(--gris); }
+  .cache { display:none; }
+</style>
+</head>
+<body>
+<header><h1 id="titre">Location</h1><p>Vélos, vélos électriques, motos, voitures — dans nos parkings</p></header>
+<main>
+  <div id="maLoc"></div>
+  <div class="carte cache" id="connexion">
+    <h2>Se connecter pour louer</h2>
+    <label class="c" for="cTel">Votre téléphone</label><input id="cTel" inputmode="tel" autocomplete="tel">
+    <label class="c" for="cPin">Votre code secret</label><input id="cPin" type="password" autocomplete="current-password">
+    <button class="bouton" id="cEntrer">Se connecter</button>
+    <a class="bouton second" id="lienInscr" style="text-align:center;text-decoration:none">Pas de compte ? S'inscrire</a>
+    <div id="cMsg"></div>
+  </div>
+  <div class="filtres" id="filtres"></div>
+  <div id="liste"><div class="carte vide">Chargement…</div></div>
+</main>
+<script>
+const SERVEUR = "https://rykyammsstbgztffmcju.supabase.co";
+const CLE_ANON = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InJ5a3lhbW1zc3RiZ3p0ZmZtY2p1Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTg0ODI4NDUsImV4cCI6MjExNDA1ODg0NX0.6cC_VOgwbg4Hj0GZQtjbS9X8x7NQwa8GuX2AI6XvrUw";
+
+const $ = id => document.getElementById(id);
+const params = new URLSearchParams(location.search);
+const essai = params.get("serveur") && /^http:\/\/(127\.0\.0\.1|localhost)(:\d+)?$/.test(params.get("serveur"));
+const serveur = essai ? params.get("serveur") : SERVEUR;
+const cle = essai ? (params.get("cle") || CLE_ANON) : CLE_ANON;
+const slug = params.get("b");
+const TZ = "Africa/Bamako";
+const CAT = { VELO: ["Vélo", "🚲"], VELO_ELEC: ["Vélo électrique", "⚡"], MOTO: ["Moto", "🏍"], VOITURE: ["Voiture", "🚗"], AUTRE: ["Autre", "🛞"] };
+let vehicules = [], filtre = "", mes = [], minuteur = null;
+function memoire(k, v) { try { if (v === undefined) return localStorage.getItem(k); if (v === null) localStorage.removeItem(k); else localStorage.setItem(k, v); } catch (e) { return null; } }
+const jeton = v => memoire("bm_jeton_" + slug, v);   // le même compte que la page de commande
+function el(tag, props, ...enfants) { const e = document.createElement(tag); Object.assign(e, props || {}); for (const x of enfants) if (x != null) e.append(x); return e; }
+async function rpc(fn, corps) {
+  const r = await fetch(serveur.replace(/\/+$/, "") + "/rest/v1/rpc/" + fn, { method: "POST",
+    headers: { "apikey": cle, "Authorization": "Bearer " + cle, "Content-Type": "application/json" }, body: JSON.stringify(corps) });
+  if (!r.ok) throw new Error("Le serveur ne répond pas. Vérifiez votre connexion internet.");
+  return r.json();
+}
+const ERREURS = { connexion: "Connectez-vous d'abord.", deja: "Vous avez déjà une location en cours ou réservée.", pris: "Trop tard : ce véhicule vient d'être pris. Choisissez-en un autre.",
+  liste_noire: "Votre compte est bloqué : appelez l'agence.", etape: "Impossible maintenant.", inconnu: "Numéro ou code incorrect.", pin: "Numéro ou code incorrect.", bloque: "Trop d'essais : attendez une heure." };
+const erreur = r => ERREURS[r.erreur] || ("Erreur : " + r.erreur);
+const hh = s => new Date(s).toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit", timeZone: TZ }).replace(":", "h");
+const tarifs = v => [v.prix_minute ? v.prix_minute + " F/min" : null, v.prix_heure ? v.prix_heure + " F/h" : null, v.prix_jour ? v.prix_jour + " F/jour" : null].filter(Boolean).join(" · ");
+/** Le même calcul que la caisse : le moins cher entre la minute, l'heure commencée et la journée. */
+function sansJour(v, m) { const c = []; if (v.prix_minute) c.push(m * v.prix_minute); if (v.prix_heure) c.push(Math.ceil(m / 60) * v.prix_heure); return c.length ? Math.min(...c) : v.prix_jour * Math.ceil(m / 1440); }
+function prix(v, minutes) {
+  const m = Math.max(1, minutes);
+  if (v.prix_jour && m > 1440) { const j = Math.floor(m / 1440), r = m % 1440; return j * v.prix_jour + (r ? Math.min(v.prix_jour, sansJour(v, r)) : 0); }
+  const s = sansJour(v, m); return v.prix_jour ? Math.min(s, v.prix_jour * Math.ceil(m / 1440)) : s;
+}
+const duree = m => m < 60 ? m + " min" : m < 1440 ? Math.floor(m / 60) + " h " + String(m % 60).padStart(2, "0") : Math.floor(m / 1440) + " j " + Math.floor((m % 1440) / 60) + " h";
+
+async function charger() {
+  try {
+    const r = await rpc("bel_loc_catalogue", { p_slug: slug });
+    if (!r.boutique) { $("liste").replaceChildren(el("div", { className: "carte msg err", textContent: "Cette agence n'existe pas (vérifiez le lien)." })); return; }
+    $("titre").textContent = r.boutique + " — location"; vehicules = r.vehicules || [];
+    filtres(); afficherListe();
+  } catch (e) { $("liste").replaceChildren(el("div", { className: "carte msg err", textContent: e.message })); }
+}
+function filtres() {
+  const cats = [...new Set(vehicules.map(v => v.categorie))];
+  const f = $("filtres"); f.replaceChildren(el("button", { className: filtre === "" ? "on" : "", textContent: "Tout", onclick: () => { filtre = ""; filtres(); afficherListe(); } }));
+  for (const c of cats) f.append(el("button", { className: filtre === c ? "on" : "", textContent: CAT[c] ? CAT[c][0] : c, onclick: () => { filtre = c; filtres(); afficherListe(); } }));
+}
+function afficherListe() {
+  const z = $("liste"); z.replaceChildren();
+  const occupe = mes.some(l => ["RESERVEE", "EN_COURS"].includes(l.statut));
+  const parStation = {};
+  for (const v of vehicules) if (!filtre || v.categorie === filtre) (parStation[v.station] = parStation[v.station] || []).push(v);
+  if (!Object.keys(parStation).length) z.append(el("div", { className: "carte vide", textContent: "Rien à louer pour le moment." }));
+  for (const st of Object.keys(parStation).sort()) {
+    const l = parStation[st], libres = l.filter(v => v.libre).length;
+    const c = el("div", { className: "carte" }, el("h2", { textContent: "📍 " + st }), el("div", { className: "vide", textContent: libres + " libre(s) sur " + l.length }));
+    for (const v of l) {
+      const btn = el("button", { className: "petit", textContent: v.libre ? "Réserver" : "Pris", disabled: !v.libre || occupe, onclick: () => reserver(v) });
+      c.append(el("div", { className: "vehicule" }, el("div", { className: "ic", textContent: CAT[v.categorie] ? CAT[v.categorie][1] : "•" }),
+        el("div", { className: "nom" }, el("b", { textContent: (CAT[v.categorie] ? CAT[v.categorie][0] : v.categorie) + " — " + v.nom }),
+          el("span", { textContent: tarifs(v) + (v.caution ? " · caution " + v.caution + " F" : "") + (v.note ? " · " + v.note : "") })), btn));
+    }
+    z.append(c);
+  }
+}
+async function reserver(v) {
+  if (!jeton()) { $("connexion").classList.remove("cache"); $("connexion").scrollIntoView({ behavior: "smooth" }); return; }
+  if (!confirm("Réserver " + (CAT[v.categorie] ? CAT[v.categorie][0].toLowerCase() : "") + " « " + v.nom + " » au " + v.station + " ?\nVous aurez 30 minutes pour venir le prendre."
+               + (v.caution ? "\nCaution à laisser au parking : " + v.caution + " F (rendue au retour)." : ""))) return;
+  const r = await rpc("bel_loc_reserver", { p_slug: slug, p_jeton: jeton(), p_vehicule: v.id });
+  if (r.erreur) { if (r.erreur === "connexion") { jeton(null); $("connexion").classList.remove("cache"); } alert(erreur(r)); await charger(); return; }
+  await mesLocations();
+}
+async function mesLocations() {
+  clearTimeout(minuteur);
+  const z = $("maLoc"); z.replaceChildren();
+  if (!jeton()) { $("connexion").classList.add("cache"); afficherListe(); return; }
+  try {
+    const r = await rpc("bel_loc_mes", { p_slug: slug, p_jeton: jeton() });
+    if (r.erreur) { jeton(null); afficherListe(); return; }
+    mes = r.locations || [];
+    const l = mes.find(x => ["RESERVEE", "EN_COURS"].includes(x.statut)) || mes.find(x => x.statut === "TERMINEE" && Date.now() - new Date(x.fin) < 3 * 3600000);
+    if (l) {
+      const v = l.vehicule || {}, nom = (CAT[v.categorie] ? CAT[v.categorie][0] : "") + " « " + v.nom + " »";
+      const c = el("div", { className: "carte" });
+      if (l.statut === "RESERVEE") {
+        const reste = Math.max(0, Math.round((new Date(l.expire) - Date.now()) / 60000));
+        c.append(el("h2", { textContent: "Réservé : " + nom }), el("div", { className: "vide", textContent: "Allez au " + v.station + " et donnez ce code à l'agent :" }),
+          el("div", { className: "code", textContent: l.code }), el("div", { className: "msg ok", textContent: "Il vous reste " + reste + " min (jusqu'à " + hh(l.expire) + ")." + (v.caution ? " Caution : " + v.caution + " F." : "") }),
+          el("button", { className: "bouton second", textContent: "Annuler la réservation", onclick: async () => { if (!confirm("Annuler ?")) return;
+            const a = await rpc("bel_loc_annuler", { p_slug: slug, p_jeton: jeton(), p_id: l.id }); if (a.erreur) alert(erreur(a)); await charger(); await mesLocations(); } }));
+      } else if (l.statut === "EN_COURS") {
+        const min = Math.max(1, Math.floor((Date.now() - new Date(l.debut)) / 60000));
+        c.append(el("h2", { textContent: "En cours : " + nom }), el("div", { className: "vide", textContent: "Depuis " + hh(l.debut) + " — " + duree(min) }),
+          el("div", { className: "grand", textContent: prix(v, min) + " F" }), el("div", { className: "vide", textContent: "pour l'instant (" + tarifs(v) + "). Rendez-le dans n'importe quel parking : le prix exact sera calculé au retour." }));
+      } else {
+        c.append(el("h2", { textContent: "Merci ! " + nom + " rendu" }), el("div", { className: "grand", textContent: l.montant + " F" }),
+          el("div", { className: "vide", textContent: (l.debut ? hh(l.debut) + " → " + hh(l.fin) : "") + (l.message ? " — " + l.message : "") }));
+      }
+      z.append(c);
+    }
+    afficherListe();
+    if (l && l.statut !== "TERMINEE") minuteur = setTimeout(() => { charger(); mesLocations(); }, 20000);
+  } catch (e) { z.replaceChildren(el("div", { className: "carte msg err", textContent: e.message })); }
+}
+$("cEntrer").onclick = async () => {
+  const r = await rpc("bel_connexion", { p_slug: slug, p_tel: $("cTel").value, p_pin: $("cPin").value });
+  if (r.erreur) return $("cMsg").replaceChildren(el("div", { className: "msg err", textContent: erreur(r) }));
+  jeton(r.jeton); $("cPin").value = ""; $("connexion").classList.add("cache"); await mesLocations();
+};
+$("lienInscr").href = "commande.html?b=" + encodeURIComponent(slug || "") + (essai ? "&serveur=" + encodeURIComponent(serveur) + "&cle=" + encodeURIComponent(cle) : "");
+if (!slug) $("liste").replaceChildren(el("div", { className: "carte msg err", textContent: "Lien incomplet : demandez le bon lien à l'agence." }));
+else { charger().then(mesLocations); }
+</script>
+</body>
+</html>

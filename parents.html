@@ -1,0 +1,208 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Espace parents</title>
+<style>
+  :root { --vert:#0F6E56; --vert2:#E1F5EE; --texte:#1d1d1b; --gris:#6b6b66; --bord:#e3e2dc; --fond:#f7f6f2; --rouge:#A32D2D; --rouge2:#FCEBEB; --ambre:#854F0B; --ambre2:#FAEEDA; --bleu:#185FA5; --bleu2:#E6F1FB; }
+  * { box-sizing:border-box; }
+  body { margin:0; font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; color:var(--texte); background:var(--fond); font-size:16px; }
+  header { background:var(--vert); color:#fff; padding:12px 16px; position:sticky; top:0; z-index:5; }
+  header h1 { margin:0; font-size:19px; font-weight:600; }
+  header p { margin:2px 0 0; font-size:13px; opacity:.9; }
+  main { max-width:640px; margin:0 auto; padding:12px 12px 60px; }
+  h2 { margin:0 0 6px; font-size:18px; }
+  h3 { margin:14px 0 6px; font-size:15px; color:var(--gris); font-weight:600; text-transform:uppercase; letter-spacing:.03em; }
+  .carte { background:#fff; border:1px solid var(--bord); border-radius:12px; padding:14px; margin-bottom:12px; }
+  input, textarea { width:100%; font:inherit; padding:11px 12px; border:1px solid var(--bord); border-radius:10px; background:#fff; color:inherit; }
+  label.c { display:block; font-size:14px; color:var(--gris); margin:12px 0 4px; }
+  .bouton { display:block; width:100%; padding:14px; border:0; border-radius:12px; background:var(--vert); color:#fff; font:inherit; font-weight:600; font-size:17px; margin-top:14px; }
+  .petit { display:inline-block; padding:8px 14px; border-radius:10px; border:1px solid var(--vert); background:#fff; color:var(--vert); font:inherit; font-size:15px; margin:8px 6px 0 0; }
+  .petit.plein { background:var(--vert); color:#fff; }
+  .msg { padding:10px 12px; border-radius:10px; margin-top:10px; font-size:15px; }
+  .msg.err { background:var(--rouge2); color:var(--rouge); }
+  .msg.ok { background:var(--vert2); color:var(--vert); }
+  .chiffres { display:grid; grid-template-columns:repeat(3,1fr); gap:8px; margin:8px 0; }
+  .chiffre { background:var(--fond); border-radius:10px; padding:10px; text-align:center; }
+  .chiffre b { display:block; font-size:20px; font-weight:600; }
+  .chiffre span { font-size:13px; color:var(--gris); }
+  .ligne { display:flex; justify-content:space-between; gap:8px; padding:8px 0; border-bottom:1px solid var(--bord); font-size:15px; }
+  .ligne:last-child { border-bottom:0; }
+  .ligne small { color:var(--gris); display:block; }
+  .rdv { border-left:4px solid var(--bleu); background:var(--bleu2); border-radius:0 10px 10px 0; padding:10px 12px; margin:8px 0; }
+  .rdv.convoc { border-color:var(--rouge); background:var(--rouge2); }
+  .rdv b { display:block; }
+  .etiq { display:inline-block; font-size:12px; padding:2px 8px; border-radius:10px; background:var(--vert2); color:var(--vert); margin-left:4px; }
+  .etiq.abs { background:var(--rouge2); color:var(--rouge); }
+  .etiq.ret { background:var(--ambre2); color:var(--ambre); }
+  .onglets { display:flex; gap:6px; margin:10px 0; overflow-x:auto; }
+  .onglets button { flex:none; padding:8px 14px; border-radius:18px; border:1px solid var(--bord); background:#fff; font:inherit; font-size:14px; }
+  .onglets button.on { background:var(--vert); color:#fff; border-color:var(--vert); }
+  .vide { color:var(--gris); }
+  .cache { display:none; }
+</style>
+</head>
+<body>
+<header><h1 id="titre">Espace parents</h1><p id="sous">Notes, présences, réunions et convocations de vos enfants</p></header>
+<main>
+  <div class="carte" id="connexion">
+    <h2>Entrer</h2>
+    <label class="c" for="tel">Votre numéro de téléphone</label><input id="tel" inputmode="tel" autocomplete="tel">
+    <label class="c" for="pin">Le code reçu par SMS de l'école</label><input id="pin" type="password" autocomplete="current-password">
+    <button class="bouton" id="entrer">Voir mes enfants</button>
+    <div id="msg"></div>
+  </div>
+  <div id="espace" class="cache"></div>
+</main>
+<script>
+const SERVEUR = "https://rykyammsstbgztffmcju.supabase.co";
+const CLE_ANON = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InJ5a3lhbW1zc3RiZ3p0ZmZtY2p1Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTg0ODI4NDUsImV4cCI6MjExNDA1ODg0NX0.6cC_VOgwbg4Hj0GZQtjbS9X8x7NQwa8GuX2AI6XvrUw";
+
+const $ = id => document.getElementById(id);
+const params = new URLSearchParams(location.search);
+const essai = params.get("serveur") && /^http:\/\/(127\.0\.0\.1|localhost)(:\d+)?$/.test(params.get("serveur"));
+const serveur = essai ? params.get("serveur") : SERVEUR;
+const cle = essai ? (params.get("cle") || CLE_ANON) : CLE_ANON;
+const slug = params.get("b");
+let tel = "", pin = "", donnees = null, enfant = 0;
+function el(tag, props, ...enfants) { const e = document.createElement(tag); Object.assign(e, props || {}); for (const x of enfants) if (x != null) e.append(x); return e; }
+async function rpc(fn, corps) {
+  const r = await fetch(serveur.replace(/\/+$/, "") + "/rest/v1/rpc/" + fn, { method: "POST",
+    headers: { "apikey": cle, "Authorization": "Bearer " + cle, "Content-Type": "application/json" }, body: JSON.stringify(corps) });
+  if (!r.ok) throw new Error("Le serveur ne répond pas. Vérifiez votre connexion internet.");
+  return r.json();
+}
+const ERREURS = { inconnu: "Ce numéro n'a pas encore accès. Demandez le code à l'école.", pin: "Code incorrect.", bloque: "Trop d'essais : réessayez dans 1 heure.",
+  rdv: "Ce rendez-vous n'existe plus.", trop: "Trop de réponses : réessayez plus tard.", reponse: "Réponse invalide." };
+const erreur = r => ERREURS[r.erreur] || ("Erreur : " + r.erreur);
+const f = n => new Intl.NumberFormat("fr-FR").format(n).replace(/\u202f|\u00a0/g, " ") + " F";
+function jourLong(s) { const [y, m, d] = s.slice(0, 10).split("-").map(Number); const t = new Date(Date.UTC(y, m - 1, d, 12)).toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "long", timeZone: "UTC" }); return t.charAt(0).toUpperCase() + t.slice(1); }
+const heure = s => s.length > 10 ? s.slice(11, 16).replace(":", "h") : "";
+
+async function entrer() {
+  tel = $("tel").value; pin = $("pin").value;
+  $("entrer").disabled = true;
+  try {
+    const r = await rpc("bel_parent_espace", { p_slug: slug, p_tel: tel, p_pin: pin });
+    if (r.erreur) { $("msg").replaceChildren(el("div", { className: "msg err", textContent: erreur(r) })); return; }
+    donnees = r.donnees; $("connexion").classList.add("cache"); $("espace").classList.remove("cache");
+    afficher(r.maj);
+  } catch (e) { $("msg").replaceChildren(el("div", { className: "msg err", textContent: e.message })); }
+  finally { $("entrer").disabled = false; }
+}
+$("entrer").onclick = entrer;
+$("pin").addEventListener("keydown", e => { if (e.key === "Enter") entrer(); });
+
+async function repondre(id, oui, zone) {
+  const message = oui ? "" : (prompt("Pourquoi ne pouvez-vous pas venir ? (facultatif)") || "");
+  try {
+    const r = await rpc("bel_parent_repondre", { p_slug: slug, p_tel: tel, p_pin: pin, p_rdv: id, p_reponse: oui ? "VIENDRA" : "EMPECHE", p_message: message });
+    if (r.erreur) { zone.append(el("div", { className: "msg err", textContent: erreur(r) })); return; }
+    for (const x of donnees.rdv) if (x.id === id) x.reponse = oui ? "VIENDRA" : "EMPECHE";
+    afficher();
+  } catch (e) { zone.append(el("div", { className: "msg err", textContent: e.message })); }
+}
+
+function afficher(maj) {
+  const z = $("espace"); z.replaceChildren();
+  if (donnees.ecole) { $("titre").textContent = donnees.ecole; document.title = donnees.ecole + " — espace parents"; }
+  // Rendez-vous (réunions, convocations) — toujours en premier
+  const rdv = donnees.rdv || [];
+  const cr = el("div", { className: "carte" }, el("h2", { textContent: "Réunions et rendez-vous" }));
+  if (!rdv.length) cr.append(el("p", { className: "vide", textContent: "Aucune réunion ni convocation à venir." }));
+  for (const r of rdv) {
+    const convoc = r.type === "convocation";
+    const b = el("div", { className: "rdv" + (convoc ? " convoc" : "") },
+      el("b", { textContent: (convoc ? "CONVOCATION — " : r.type.charAt(0).toUpperCase() + r.type.slice(1) + " — ") + jourLong(r.quand) + " à " + heure(r.quand) }),
+      el("div", { textContent: r.titre + (r.lieu ? " — " + r.lieu : "") }),
+      r.details ? el("div", { textContent: r.details }) : null,
+      el("div", { className: "vide", textContent: "Pour : " + r.pour + (convoc ? " — présence obligatoire" : "") }));
+    if (r.reponse === "VIENDRA") b.append(el("div", { className: "msg ok", textContent: "Vous avez répondu : je viendrai." }));
+    else if (r.reponse === "EMPECHE") b.append(el("div", { className: "msg err", textContent: "Vous avez répondu : je suis empêché(e). L'école va vous rappeler." }));
+    b.append(el("button", { className: "petit plein", textContent: "Je viendrai", onclick: () => repondre(r.id, true, b) }),
+             el("button", { className: "petit", textContent: "Je suis empêché(e)", onclick: () => repondre(r.id, false, b) }));
+    cr.append(b);
+  }
+  z.append(cr);
+  // Choix de l'enfant
+  const enfants = donnees.enfants || [];
+  if (enfants.length > 1) {
+    const o = el("div", { className: "onglets" });
+    enfants.forEach((e, i) => o.append(el("button", { className: i === enfant ? "on" : "", textContent: e.nom.split(" ")[0], onclick: () => { enfant = i; afficher(); } })));
+    z.append(o);
+  }
+  const e = enfants[enfant];
+  if (e) {
+    const c = el("div", { className: "carte" }, el("h2", { textContent: e.nom }), el("div", { className: "vide", textContent: "Classe " + e.classe + " — matricule " + e.matricule }));
+    c.append(el("div", { className: "chiffres" },
+      el("div", { className: "chiffre" }, el("b", { textContent: e.moyenne ? e.moyenne + "/20" : "—" }), el("span", { textContent: "moyenne " + e.trimestre + (e.trimestre === 1 ? "er" : "e") + " trim." })),
+      el("div", { className: "chiffre" }, el("b", { textContent: e.rang || "—" }), el("span", { textContent: "rang" })),
+      el("div", { className: "chiffre" }, el("b", { textContent: String(e.absences) }), el("span", { textContent: "absence(s), " + e.retards + " retard(s)" }))));
+    if (e.observation) c.append(el("h3", { textContent: "Observation du trimestre" }), el("div", { textContent: e.observation }));
+    // Aujourd'hui
+    const auj = new Date().toLocaleDateString("fr-CA", { timeZone: "Africa/Bamako" });
+    const p0 = (e.presences || []).find(p => p.jour === auj);
+    c.append(el("h3", { textContent: "Aujourd'hui" }),
+      el("div", { textContent: p0 ? p0.etat + (p0.minutes ? " (" + p0.minutes + " min)" : "") + (p0.remarque ? " — " + p0.remarque : "") + (p0.conduite ? " — conduite : " + p0.conduite : "") : "L'appel n'est pas encore fait." }));
+    // Incidents
+    if ((e.incidents || []).length) {
+      c.append(el("h3", { textContent: "Discipline" }));
+      for (const i of e.incidents) c.append(el("div", { className: "ligne" }, el("div", {}, i.fait, el("small", { textContent: jourLong(i.jour) + (i.sanction ? " — sanction : " + i.sanction : "") }))));
+    }
+    // Notes
+    c.append(el("h3", { textContent: "Notes du trimestre" }));
+    if (!(e.notes || []).length) c.append(el("p", { className: "vide", textContent: "Pas encore de note envoyée." }));
+    for (const n of e.notes || []) c.append(el("div", { className: "ligne" }, el("div", {}, n.matiere + " — " + n.type, el("small", { textContent: jourLong(n.date) + (n.appreciation ? " — " + n.appreciation : "") })), el("b", { textContent: n.note })));
+    // Présences
+    c.append(el("h3", { textContent: "Présences (30 derniers jours)" }));
+    const pr = (e.presences || []).slice().reverse();
+    if (!pr.length) c.append(el("p", { className: "vide", textContent: "Pas encore d'appel enregistré." }));
+    for (const p of pr) {
+      const cls = p.etat === "ABSENT" ? "etiq abs" : p.etat.startsWith("en retard") ? "etiq ret" : "etiq";
+      c.append(el("div", { className: "ligne" }, el("div", {}, jourLong(p.jour), (p.remarque || p.conduite) ? el("small", { textContent: [p.remarque, p.conduite ? "conduite : " + p.conduite : ""].filter(Boolean).join(" — ") }) : null),
+        el("span", { className: cls, textContent: p.etat + (p.minutes ? " " + p.minutes + " min" : "") })));
+    }
+    // Frais
+    c.append(el("h3", { textContent: "Frais scolaires" }),
+      el("div", { className: "ligne" }, el("div", { textContent: "Payé" }), el("b", { textContent: f(e.frais.paye) + " / " + f(e.frais.total) })),
+      el("div", { className: "ligne" }, el("div", { textContent: "Reste à payer" + (e.frais.retard > 0 ? " (dont " + f(e.frais.retard) + " en retard)" : "") }), el("b", { textContent: f(e.frais.reste) })));
+    z.append(c);
+  }
+  // Contacter la direction ou un enseignant
+  const dest = donnees.destinataires || [];
+  if (dest.length) {
+    const cc = el("div", { className: "carte" }, el("h2", { textContent: "Contacter l'école" }),
+      el("p", { className: "vide", textContent: "Demandez un rendez-vous ou écrivez à la direction ou à un enseignant de votre enfant." }));
+    const sel = el("select", { id: "cDest" }); for (const x of dest) sel.append(el("option", { value: x.id, textContent: x.nom + " — " + x.role }));
+    const objet = el("input", { id: "cObjet", placeholder: "ex. Parler des résultats de mon fils" }), msg = el("textarea", { id: "cMsg", rows: 3 }), quand = el("input", { id: "cQuand", type: "datetime-local" });
+    const zone = el("div");
+    const btn = el("button", { className: "bouton", textContent: "Envoyer", onclick: async () => {
+      btn.disabled = true;
+      try {
+        const r = await rpc("bel_parent_demander", { p_slug: slug, p_tel: tel, p_pin: pin, p_destinataire: +sel.value, p_objet: objet.value, p_message: msg.value, p_souhait: quand.value ? quand.value + ":00+00:00" : null });
+        zone.replaceChildren(el("div", { className: "msg " + (r.erreur ? "err" : "ok"), textContent: r.erreur ? (ERREURS[r.erreur] || ({ objet: "Écrivez l'objet de votre demande.", destinataire: "Choisissez à qui écrire.", quand: "Choisissez une date dans les 60 jours." })[r.erreur] || "Erreur : " + r.erreur)
+          : "Demande envoyée. La réponse apparaîtra ici (l'école met la page à jour toutes les 10 minutes)." }));
+        if (!r.erreur) { objet.value = ""; msg.value = ""; }
+      } catch (e) { zone.replaceChildren(el("div", { className: "msg err", textContent: e.message })); }
+      btn.disabled = false;
+    } });
+    cc.append(el("label", { className: "c", textContent: "À qui ?" }), sel, el("label", { className: "c", textContent: "Pourquoi ?" }), objet,
+              el("label", { className: "c", textContent: "Message (facultatif)" }), msg, el("label", { className: "c", textContent: "Quand je voudrais venir (facultatif)" }), quand, btn, zone);
+    for (const x of donnees.demandes || []) cc.append(el("div", { className: "ligne" }, el("div", {}, x.avec + " — " + x.objet,
+      el("small", { textContent: jourLong(x.quand) + " à " + heure(x.quand) + (x.reponse ? " — « " + x.reponse + " »" : "") })), el("b", { textContent: x.statut })));
+    z.append(cc);
+  }
+  // Informations
+  if ((donnees.infos || []).length) {
+    const ci = el("div", { className: "carte" }, el("h2", { textContent: "Informations de l'école" }));
+    for (const i of donnees.infos) ci.append(el("div", { className: "ligne" }, el("div", {}, i.texte, el("small", { textContent: jourLong(i.quand) }))));
+    z.append(ci);
+  }
+  z.append(el("button", { className: "petit", textContent: "Actualiser", onclick: entrer }));
+  if (maj) z.append(el("p", { className: "vide", textContent: "Mis à jour par l'école : " + new Date(maj).toLocaleString("fr-FR") }));
+}
+if (!slug) $("msg").replaceChildren(el("div", { className: "msg err", textContent: "Lien incomplet : demandez le bon lien à l'école." }));
+</script>
+</body>
+</html>

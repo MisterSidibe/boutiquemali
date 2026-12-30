@@ -1,0 +1,392 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Taxi, moto-taxi, transport, déménagement</title>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<style>
+  :root { --vert:#0F6E56; --vert2:#E1F5EE; --texte:#1d1d1b; --gris:#6b6b66; --bord:#e3e2dc; --fond:#f7f6f2; --rouge:#A32D2D; --rouge2:#FCEBEB; --ambre:#854F0B; --ambre2:#FAEEDA; --bleu:#185FA5; --bleu2:#E6F1FB; }
+  * { box-sizing:border-box; }
+  body { margin:0; font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; color:var(--texte); background:var(--fond); font-size:16px; }
+  header { background:var(--vert); color:#fff; padding:12px 16px 10px; position:sticky; top:0; z-index:1000; }
+  header h1 { margin:0; font-size:19px; font-weight:600; }
+  header p { margin:2px 0 0; font-size:13px; opacity:.9; }
+  nav { display:flex; gap:6px; margin-top:10px; }
+  nav button { flex:1; background:rgba(255,255,255,.16); color:#fff; border:0; border-radius:18px; padding:8px 6px; font:inherit; font-size:14px; }
+  nav button.on { background:#fff; color:var(--vert); font-weight:600; }
+  main { max-width:640px; margin:0 auto; padding:12px 12px 60px; }
+  h2 { margin:0 0 8px; font-size:18px; }
+  .carte { background:#fff; border:1px solid var(--bord); border-radius:12px; padding:14px; margin-bottom:12px; }
+  input, select, textarea { width:100%; font:inherit; padding:11px 12px; border:1px solid var(--bord); border-radius:10px; background:#fff; color:inherit; }
+  label.c { display:block; font-size:14px; color:var(--gris); margin:12px 0 4px; }
+  .types { display:grid; grid-template-columns:1fr 1fr; gap:8px; }
+  .types button { padding:14px 8px; border-radius:12px; border:1px solid var(--bord); background:#fff; font:inherit; font-size:15px; }
+  .types button.on { border:2px solid var(--vert); background:var(--vert2); color:var(--vert); font-weight:600; }
+  .bouton { display:block; width:100%; padding:14px; border:0; border-radius:12px; background:var(--vert); color:#fff; font:inherit; font-weight:600; font-size:17px; margin-top:14px; }
+  .bouton.second { background:#fff; color:var(--vert); border:1px solid var(--vert); }
+  .bouton.rouge { background:var(--rouge); }
+  .petit { display:inline-block; padding:9px 14px; border-radius:10px; border:1px solid var(--vert); background:#fff; color:var(--vert); font:inherit; font-size:15px; margin:8px 6px 0 0; }
+  .petit.plein { background:var(--vert); color:#fff; }
+  .msg { padding:10px 12px; border-radius:10px; margin-top:10px; font-size:15px; }
+  .msg.err { background:var(--rouge2); color:var(--rouge); }
+  .msg.ok { background:var(--vert2); color:var(--vert); }
+  .etat { font-size:20px; font-weight:600; margin:2px 0 6px; }
+  .grand { font-size:28px; font-weight:600; color:var(--vert); }
+  .etapes { display:flex; gap:4px; margin:10px 0; }
+  .etapes div { flex:1; height:6px; border-radius:3px; background:var(--bord); }
+  .etapes div.fait { background:var(--vert); }
+  #carte, .carteM { height:280px; border-radius:12px; border:1px solid var(--bord); margin-top:10px; }
+  .discussion { max-height:260px; overflow-y:auto; display:flex; flex-direction:column; gap:6px; margin:8px 0; }
+  .bulle { max-width:80%; padding:8px 12px; border-radius:14px; font-size:15px; }
+  .bulle small { display:block; font-size:11px; opacity:.7; }
+  .bulle.moi { align-self:flex-end; background:var(--vert); color:#fff; }
+  .bulle.lui { align-self:flex-start; background:var(--fond); border:1px solid var(--bord); }
+  .bulle.agence { align-self:center; background:var(--ambre2); color:var(--ambre); }
+  .ecrire { display:flex; gap:6px; }
+  .ecrire input { flex:1; }
+  .ecrire button { flex:none; padding:0 16px; border-radius:10px; border:0; background:var(--vert); color:#fff; font:inherit; }
+  .course { border:1px solid var(--bord); border-radius:12px; padding:12px; margin:8px 0; }
+  .course b { display:block; }
+  .vide { color:var(--gris); }
+  .cache { display:none; }
+</style>
+</head>
+<body>
+<header>
+  <h1 id="titre">Taxi & transport</h1>
+  <p id="sous">Taxi, moto-taxi, transport de marchandises, déménagement</p>
+  <nav><button id="tabDemander" class="on">Demander</button><button id="tabChauffeur">Je suis chauffeur</button></nav>
+</header>
+<main>
+  <!-- CLIENT : DEMANDER -->
+  <section id="vDemander">
+    <div class="carte">
+      <h2>De quoi avez-vous besoin ?</h2>
+      <div class="types" id="types">
+        <button data-t="TAXI" data-m="Taxi" class="on">Taxi</button>
+        <button data-t="MOTO" data-m="Moto-taxi">Moto-taxi</button>
+        <button data-t="TRANSPORT" data-m="Transport de marchandises (camion, tricycle)">Transport de marchandises</button>
+        <button data-t="DEMENAGEMENT" data-m="Déménagement">Déménagement</button>
+      </div>
+      <label class="c" for="dLieu">Où vous prendre ? (quartier, rue, repère)</label><input id="dLieu" placeholder="ex. Marché de Djalakorodji, devant la pharmacie">
+      <button class="bouton second" id="dGps">Utiliser ma position (GPS)</button>
+      <div id="dGpsMsg"></div>
+      <label class="c" for="dDest">Où aller ?</label><input id="dDest" placeholder="ex. Hôpital du Point G">
+      <div id="dChoix" class="cache">
+        <button class="petit" id="mDepart">Choisir le départ sur la carte</button><button class="petit plein" id="mArrivee">Choisir l'arrivée sur la carte</button>
+        <div id="dCarte" class="carteM"></div>
+      </div>
+      <div id="dPrix"></div>
+      <label class="c" for="dDetails" id="lDetails">Précisions (nombre de personnes, bagages…)</label><textarea id="dDetails" rows="2"></textarea>
+      <label class="c" for="dNom">Votre nom</label><input id="dNom" autocomplete="name">
+      <label class="c" for="dTel">Votre téléphone</label><input id="dTel" inputmode="tel" autocomplete="tel">
+      <button class="bouton" id="dEnvoyer">Envoyer la demande</button>
+      <div id="dMsg"></div>
+    </div>
+  </section>
+
+  <!-- CLIENT : SUIVRE SA COURSE -->
+  <section id="vSuivre" class="cache">
+    <div class="carte">
+      <div class="vide" id="sType"></div>
+      <div class="etat" id="sEtat">…</div>
+      <div class="etapes" id="sEtapes"><div></div><div></div><div></div><div></div><div></div></div>
+      <div id="sInfo"></div>
+      <div id="carte" class="cache"></div>
+      <div id="sCarteLien"></div>
+    </div>
+    <div class="carte">
+      <h2>Discussion avec le chauffeur</h2>
+      <div class="discussion" id="sDisc"></div>
+      <div class="ecrire"><input id="sTexte" placeholder="Écrire un message…"><button id="sEnvoyer">Envoyer</button></div>
+    </div>
+    <button class="bouton rouge cache" id="sAnnuler">Annuler la demande</button>
+  </section>
+
+  <!-- CHAUFFEUR -->
+  <section id="vChauffeur" class="cache">
+    <div class="carte" id="cConnexion">
+      <h2>Espace chauffeur</h2>
+      <label class="c" for="cTel">Mon numéro</label><input id="cTel" inputmode="tel" autocomplete="tel">
+      <label class="c" for="cPin">Mon code (donné par l'agence)</label><input id="cPin" type="password" autocomplete="current-password">
+      <button class="bouton" id="cEntrer">Entrer</button>
+      <div id="cMsg"></div>
+    </div>
+    <div id="cEspace" class="cache"></div>
+  </section>
+</main>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script>
+const SERVEUR = "https://rykyammsstbgztffmcju.supabase.co";
+const CLE_ANON = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InJ5a3lhbW1zc3RiZ3p0ZmZtY2p1Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTg0ODI4NDUsImV4cCI6MjExNDA1ODg0NX0.6cC_VOgwbg4Hj0GZQtjbS9X8x7NQwa8GuX2AI6XvrUw";
+
+const $ = id => document.getElementById(id);
+const params = new URLSearchParams(location.search);
+const essai = params.get("serveur") && /^http:\/\/(127\.0\.0\.1|localhost)(:\d+)?$/.test(params.get("serveur"));
+const serveur = essai ? params.get("serveur") : SERVEUR;
+const cle = essai ? (params.get("cle") || CLE_ANON) : CLE_ANON;
+const slug = params.get("b");
+const TZ = "Africa/Bamako";
+const NOMS = { TAXI: "Taxi", MOTO: "Moto-taxi", TRANSPORT: "Transport de marchandises", DEMENAGEMENT: "Déménagement", DEPANNAGE: "Dépannage", INTERVENTION: "Intervention" };
+const ETATS = { DEMANDE: "On cherche un chauffeur…", ACCEPTEE: "Un chauffeur a accepté", EN_ROUTE: "Le chauffeur arrive", ARRIVE: "Le chauffeur est là !", EN_COURSE: "En route vers la destination",
+                TERMINEE: "Terminé — merci !", ANNULEE: "Annulée" };
+const ORDRE = ["DEMANDE", "ACCEPTEE", "EN_ROUTE", "ARRIVE", "EN_COURSE"];
+let type = "TAXI", metier = "Taxi", gps = null, jetonSuivi = params.get("c");
+function memoire(k, v) { try { if (v === undefined) return localStorage.getItem(k); if (v === null) localStorage.removeItem(k); else localStorage.setItem(k, v); } catch (e) { return null; } }
+const ajoute = (p, ...xs) => xs.forEach(x => { if (x != null) p.append(x); });
+function el(tag, props, ...enfants) { const e = document.createElement(tag); Object.assign(e, props || {}); for (const x of enfants) if (x != null) e.append(x); return e; }
+async function rpc(fn, corps) {
+  const r = await fetch(serveur.replace(/\/+$/, "") + "/rest/v1/rpc/" + fn, { method: "POST",
+    headers: { "apikey": cle, "Authorization": "Bearer " + cle, "Content-Type": "application/json" }, body: JSON.stringify(corps) });
+  if (!r.ok) throw new Error("Le serveur ne répond pas. Vérifiez votre connexion internet.");
+  return r.json();
+}
+const ERREURS = { introuvable: "Cette agence n'existe pas (vérifiez le lien).", tel: "Numéro de téléphone incorrect.", champs: "Écrivez votre nom et où vous prendre.",
+  destination: "Écrivez où aller.", trop: "Trop de demandes : appelez l'agence.", position: "Position invalide.", inconnu: "Introuvable (lien expiré ?), ou ce numéro n'a pas de code.",
+  pin: "Code incorrect.", bloque: "Trop d'essais : réessayez dans 1 heure.", prise: "Trop tard : un autre chauffeur l'a déjà prise.", etape: "Action impossible maintenant.",
+  prix: "Écrivez le prix payé par le client.", vide: "Écrivez un message." };
+const erreur = r => ERREURS[r.erreur] || ("Erreur : " + r.erreur);
+const hh = s => new Date(s).toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit", timeZone: TZ }).replace(":", "h");
+function distanceKm(a, b, c, d) { const R = 6371, r = x => x * Math.PI / 180; const dl = r(c - a), dg = r(d - b);
+  const h = Math.sin(dl / 2) ** 2 + Math.cos(r(a)) * Math.cos(r(c)) * Math.sin(dg / 2) ** 2; return 2 * R * Math.asin(Math.sqrt(h)); }
+/** Estimation de l'heure d'arrivée : distance à vol d'oiseau × 1,35 (les routes), vitesse du téléphone si elle est sûre, sinon 25 km/h en ville (moto 30). */
+function estimation(m) {
+  if (m.pos_lat == null || m.lat == null) return null;
+  const km = distanceKm(m.pos_lat, m.pos_lng, m.lat, m.lng) * 1.35;
+  let v = m.vitesse != null && m.vitesse > 2 ? m.vitesse * 3.6 : (m.type === "MOTO" ? 30 : 25);
+  v = Math.max(12, Math.min(v, 60));
+  const min = Math.max(1, Math.round(km / v * 60));
+  return { km, min, heure: new Date(Date.now() + min * 60000) };
+}
+
+// ------------------------------------------------------------------ onglets
+function onglet(n) {
+  $("tabDemander").classList.toggle("on", n === "d"); $("tabChauffeur").classList.toggle("on", n === "c");
+  $("vDemander").classList.toggle("cache", n !== "d"); $("vSuivre").classList.toggle("cache", n !== "s"); $("vChauffeur").classList.toggle("cache", n !== "c");
+}
+$("tabDemander").onclick = () => { if (jetonSuivi) onglet("s"); else onglet("d"); };
+$("tabChauffeur").onclick = () => onglet("c");
+for (const b of document.querySelectorAll("#types button")) b.onclick = () => {
+  for (const x of document.querySelectorAll("#types button")) x.classList.toggle("on", x === b);
+  type = b.dataset.t; metier = b.dataset.m; majPrix();
+  $("lDetails").textContent = type === "DEMENAGEMENT" ? "Ce qu'il faut déménager (pièces, gros meubles, étage…) et quand" : type === "TRANSPORT" ? "Quoi transporter (sacs de ciment, fer, sable…), quantité" : "Précisions (nombre de personnes, bagages…)";
+};
+
+// ------------------------------------------------------------------ client : demander
+$("dGps").onclick = () => {
+  if (!navigator.geolocation) return $("dGpsMsg").replaceChildren(el("div", { className: "msg err", textContent: "Votre téléphone ne donne pas la position. Écrivez le lieu." }));
+  $("dGpsMsg").replaceChildren(el("div", { className: "msg ok", textContent: "Recherche de votre position…" }));
+  navigator.geolocation.getCurrentPosition(p => { gps = [p.coords.latitude, p.coords.longitude]; majPrix();
+    if (carteD) { carteD.setView(gps, 14); if (mD) mD.setLatLng(gps); else mD = L.circleMarker(gps, { radius: 9, color: "#185FA5", fillOpacity: .8 }).addTo(carteD).bindTooltip("Départ"); }
+    $("dGpsMsg").replaceChildren(el("div", { className: "msg ok", textContent: "Position trouvée (à " + Math.round(p.coords.accuracy) + " m près). Le chauffeur viendra ici." })); },
+    () => $("dGpsMsg").replaceChildren(el("div", { className: "msg err", textContent: "Position refusée : écrivez bien le lieu." })), { enableHighAccuracy: true, timeout: 20000 });
+};
+// ---- tarifs et carte : le prix se calcule avec la distance départ → arrivée (× 1,3 pour les routes)
+let tarifs = {}, arrivee = null, modeCarte = "arrivee", carteD = null, mD = null, mA = null;
+function prixCourse(t, km) { const x = tarifs[t]; return x ? Math.ceil(Math.max(x.minimum, x.base + x.par_km * km) / 50) * 50 : null; }
+function majPrix() {
+  const z = $("dPrix"); z.replaceChildren();
+  const x = tarifs[type];
+  if (!x) return;
+  if (!gps || !arrivee) { z.append(el("div", { className: "msg ok", textContent: NOMS[type] + " : " + x.base + " F + " + x.par_km + " F par km (minimum " + x.minimum + " F). Donnez le départ et l'arrivée pour voir le prix." })); return; }
+  const km = distanceKm(gps[0], gps[1], arrivee[0], arrivee[1]) * 1.3;
+  z.append(el("div", { className: "carte", style: "margin-top:10px;background:var(--vert2);border-color:var(--vert2)" },
+    el("div", { className: "vide", textContent: "Prix calculé pour " + km.toFixed(1).replace(".", ",") + " km" }), el("div", { className: "grand", textContent: prixCourse(type, km) + " F" }),
+    el("div", { className: "vide", textContent: x.base + " F + " + x.par_km + " F/km, minimum " + x.minimum + " F. Le chauffeur peut ajuster s'il y a beaucoup de bagages ou d'attente." })));
+}
+function carteDemande() {
+  if (typeof L === "undefined") return;
+  $("dChoix").classList.remove("cache");
+  carteD = L.map("dCarte").setView(gps || [12.64, -8.0], 13);
+  L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", { maxZoom: 19, attribution: "© OpenStreetMap" }).addTo(carteD);
+  carteD.on("click", ev => {
+    const p = [ev.latlng.lat, ev.latlng.lng];
+    if (modeCarte === "depart") { gps = p; if (mD) mD.setLatLng(p); else mD = L.circleMarker(p, { radius: 9, color: "#185FA5", fillOpacity: .8 }).addTo(carteD).bindTooltip("Départ"); modeCarte = "arrivee";
+      $("mDepart").classList.remove("plein"); $("mArrivee").classList.add("plein"); }
+    else { arrivee = p; if (mA) mA.setLatLng(p); else mA = L.circleMarker(p, { radius: 9, color: "#A32D2D", fillOpacity: .8 }).addTo(carteD).bindTooltip("Arrivée"); }
+    majPrix();
+  });
+}
+$("mDepart").onclick = () => { modeCarte = "depart"; $("mDepart").classList.add("plein"); $("mArrivee").classList.remove("plein"); };
+$("mArrivee").onclick = () => { modeCarte = "arrivee"; $("mArrivee").classList.add("plein"); $("mDepart").classList.remove("plein"); };
+async function chargerTarifs() {
+  try { const r = await rpc("bel_tarifs", { p_slug: slug }); for (const x of (Array.isArray(r) ? r : [])) tarifs[x.type] = x; } catch (e) { }
+  majPrix();
+}
+$("dEnvoyer").onclick = async () => {
+  $("dEnvoyer").disabled = true;
+  try {
+    const r = await rpc("bel_mission_demander", { p_slug: slug, p_type: type, p_metier: metier, p_client: $("dNom").value, p_tel: $("dTel").value, p_lieu: $("dLieu").value,
+      p_lat: gps ? gps[0] : null, p_lng: gps ? gps[1] : null, p_destination: $("dDest").value, p_dest_lat: arrivee ? arrivee[0] : null, p_dest_lng: arrivee ? arrivee[1] : null, p_details: $("dDetails").value });
+    if (r.erreur) { $("dMsg").replaceChildren(el("div", { className: "msg err", textContent: erreur(r) })); return; }
+    jetonSuivi = r.jeton; memoire("bm_course_" + slug, r.jeton);
+    history.replaceState(null, "", location.pathname + "?b=" + encodeURIComponent(slug) + "&c=" + r.jeton + (essai ? "&serveur=" + encodeURIComponent(serveur) + "&cle=" + encodeURIComponent(cle) : ""));
+    onglet("s"); suivre();
+  } catch (e) { $("dMsg").replaceChildren(el("div", { className: "msg err", textContent: e.message })); }
+  finally { $("dEnvoyer").disabled = false; }
+};
+
+// ------------------------------------------------------------------ client : suivre
+let carte = null, marqueurChauffeur = null, marqueurClient = null, minuteurSuivi = null, dernierNbMsg = 0;
+function preparerCarte(m) {
+  if (typeof L === "undefined") return false;
+  $("carte").classList.remove("cache");
+  if (!carte) {
+    carte = L.map("carte", { zoomControl: true }).setView([m.lat || 12.64, m.lng || -8.0], 14);
+    L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", { maxZoom: 19, attribution: "© OpenStreetMap" }).addTo(carte);
+  }
+  return true;
+}
+function bulles(zone, messages, moi) {
+  zone.replaceChildren();
+  for (const x of messages) zone.append(el("div", { className: "bulle " + (x.de === "AGENCE" ? "agence" : x.de === moi ? "moi" : "lui") },
+    x.texte, el("small", { textContent: (x.de === "AGENCE" ? "Agence" : x.de === "CLIENT" ? "Client" : "Chauffeur") + " · " + hh(x.cree) })));
+  zone.scrollTop = zone.scrollHeight;
+}
+function bip() { try { const c = new (window.AudioContext || window.webkitAudioContext)(); const o = c.createOscillator(); o.frequency.value = 880; o.connect(c.destination); o.start(); setTimeout(() => { o.stop(); c.close(); }, 250); } catch (e) { } }
+async function suivre() {
+  clearTimeout(minuteurSuivi);
+  try {
+    const r = await rpc("bel_mission_suivi", { p_slug: slug, p_jeton: jetonSuivi });
+    if (r.erreur) { $("sEtat").textContent = erreur(r); memoire("bm_course_" + slug, null); return; }
+    const m = r.mission;
+    if (r.boutique) $("titre").textContent = r.boutique;
+    $("sType").textContent = NOMS[m.type] + " — " + m.lieu + (m.destination ? " → " + m.destination : "");
+    $("sEtat").textContent = ETATS[m.statut];
+    const k = ORDRE.indexOf(m.statut === "TERMINEE" ? "EN_COURSE" : m.statut);
+    [...$("sEtapes").children].forEach((d, i) => d.classList.toggle("fait", m.statut === "TERMINEE" || i <= k));
+    const info = $("sInfo"); info.replaceChildren();
+    if (m.chauffeur_nom) info.append(el("div", {}, "Chauffeur : ", el("b", { textContent: m.chauffeur_nom }), " — ", el("a", { href: "tel:+223" + m.chauffeur_tel.slice(-8), textContent: "appeler " + m.chauffeur_tel })));
+    if (m.accepte_le) info.append(el("div", { className: "vide", textContent: "Accepté à " + hh(m.accepte_le) + (m.depart_le ? " — parti à " + hh(m.depart_le) : "") + (m.arrive_le ? " — arrivé à " + hh(m.arrive_le) : "") }));
+    const est = m.statut === "EN_ROUTE" ? estimation(m) : null;
+    if (est) info.append(el("div", { className: "grand", textContent: "Arrivée vers " + hh(est.heure) }),
+                         el("div", { textContent: "≈ " + est.min + " min — encore " + est.km.toFixed(1).replace(".", ",") + " km" }));
+    else if (m.statut === "EN_ROUTE" && m.pos_lat != null) info.append(el("div", { textContent: "Le chauffeur est en route (votre position GPS n'a pas été donnée : on ne peut pas calculer l'heure d'arrivée)." }));
+    if (m.pos_maj && ["ACCEPTEE", "EN_ROUTE", "ARRIVE", "EN_COURSE"].includes(m.statut)) info.append(el("div", { className: "vide", textContent: "Position mise à jour à " + hh(m.pos_maj) }));
+    if (m.statut === "TERMINEE" && m.prix != null) info.append(el("div", { textContent: "Prix payé : " + m.prix + " F" }));
+    else if (m.prix_estime != null) info.append(el("div", { textContent: "Prix calculé : " + m.prix_estime + " F (" + String(m.distance_km).replace(".", ",") + " km)" }));
+    // carte
+    if (m.pos_lat != null || m.lat != null) {
+      if (preparerCarte(m)) {
+        if (m.lat != null) { if (!marqueurClient) marqueurClient = L.circleMarker([m.lat, m.lng], { radius: 9, color: "#185FA5", fillOpacity: .8 }).addTo(carte).bindTooltip("Vous"); }
+        if (m.pos_lat != null) {
+          if (!marqueurChauffeur) marqueurChauffeur = L.circleMarker([m.pos_lat, m.pos_lng], { radius: 11, color: "#0F6E56", fillOpacity: .9 }).addTo(carte).bindTooltip("Chauffeur");
+          else marqueurChauffeur.setLatLng([m.pos_lat, m.pos_lng]);
+          const pts = [[m.pos_lat, m.pos_lng]]; if (m.lat != null) pts.push([m.lat, m.lng]);
+          carte.fitBounds(pts, { padding: [40, 40], maxZoom: 16 });
+        }
+      }
+      if (m.pos_lat != null) $("sCarteLien").replaceChildren(el("a", { href: "https://maps.google.com/?q=" + m.pos_lat + "," + m.pos_lng, target: "_blank", rel: "noopener", textContent: "Voir le chauffeur sur Google Maps" }));
+    }
+    const msgs = m.messages || [];
+    if (msgs.length > dernierNbMsg && dernierNbMsg > 0 && msgs[msgs.length - 1].de !== "CLIENT") bip();
+    dernierNbMsg = msgs.length;
+    bulles($("sDisc"), msgs, "CLIENT");
+    $("sAnnuler").classList.toggle("cache", !["DEMANDE", "ACCEPTEE", "EN_ROUTE"].includes(m.statut));
+    if (!["TERMINEE", "ANNULEE"].includes(m.statut)) minuteurSuivi = setTimeout(suivre, 10000);
+    else memoire("bm_course_" + slug, null);
+  } catch (e) { $("sEtat").textContent = e.message; minuteurSuivi = setTimeout(suivre, 15000); }
+}
+async function ecrireClient() {
+  const t = $("sTexte").value.trim(); if (!t) return;
+  const r = await rpc("bel_mission_message_client", { p_slug: slug, p_jeton: jetonSuivi, p_texte: t });
+  if (!r.erreur) { $("sTexte").value = ""; suivre(); }
+}
+$("sEnvoyer").onclick = ecrireClient;
+$("sTexte").addEventListener("keydown", e => { if (e.key === "Enter") ecrireClient(); });
+$("sAnnuler").onclick = async () => {
+  if (!confirm("Annuler votre demande ?")) return;
+  const r = await rpc("bel_mission_annuler_client", { p_slug: slug, p_jeton: jetonSuivi });
+  if (r.erreur) alert(erreur(r)); suivre();
+};
+
+// ------------------------------------------------------------------ chauffeur
+let dernieresMiennes = [];
+let cTel = "", cPin = "", minuteurC = null, guet = null, envoiAuto = null, verrou = null, connues = new Set(), positionActuelle = null;
+async function chauffeur() {
+  clearTimeout(minuteurC);
+  try {
+    const r = await rpc("bel_chauffeur_missions", { p_slug: slug, p_tel: cTel, p_pin: cPin });
+    if (r.erreur) { $("cMsg").replaceChildren(el("div", { className: "msg err", textContent: erreur(r) })); $("cConnexion").classList.remove("cache"); $("cEspace").classList.add("cache"); return; }
+    $("cConnexion").classList.add("cache"); $("cEspace").classList.remove("cache");
+    const z = $("cEspace"); z.replaceChildren();
+    z.append(el("div", { className: "carte" }, el("h2", { textContent: r.nom }), el("div", { className: "vide", textContent: r.metier + " — gardez cette page ouverte : elle sonne quand une demande arrive." })));
+    // mes missions
+    const actives = r.miennes || []; dernieresMiennes = actives;
+    for (const m of actives) {
+      const c = el("div", { className: "carte" });
+      ajoute(c, el("div", { className: "vide", textContent: NOMS[m.type] }), el("div", { className: "etat", textContent: ETATS[m.statut] }),
+        el("div", {}, el("b", { textContent: m.client }), " — ", el("a", { href: "tel:+223" + m.tel.slice(-8), textContent: "appeler " + m.tel })),
+        el("div", { textContent: "Prendre : " + m.lieu }), m.destination ? el("div", { textContent: "Aller : " + m.destination }) : null, m.details ? el("div", { className: "vide", textContent: m.details }) : null,
+        m.prix_estime != null ? el("div", { className: "grand", textContent: m.prix_estime + " F", title: "prix calculé" }) : null,
+        m.prix_estime != null ? el("div", { className: "vide", textContent: "Prix calculé pour " + String(m.distance_km).replace(".", ",") + " km" }) : null);
+      if (m.dest_lat != null) c.append(el("a", { className: "petit", href: "https://www.google.com/maps/dir/?api=1&destination=" + m.dest_lat + "," + m.dest_lng, target: "_blank", rel: "noopener", textContent: "Itinéraire vers l'arrivée" }));
+      if (m.lat != null) c.append(el("a", { className: "petit", href: "https://www.google.com/maps/dir/?api=1&destination=" + m.lat + "," + m.lng, target: "_blank", rel: "noopener", textContent: "Itinéraire vers le client" }));
+      const etape = (e, txt, cls) => el("button", { className: "petit" + (cls ? " plein" : ""), textContent: txt, onclick: () => avancer(m.id, e) });
+      if (m.statut === "ACCEPTEE") c.append(etape("EN_ROUTE", "JE PARS (le client me suit)", 1), etape("ABANDON", "Je ne peux pas"));
+      if (m.statut === "EN_ROUTE") c.append(etape("ARRIVE", "JE SUIS ARRIVÉ", 1), etape("ABANDON", "Je ne peux pas"));
+      if (m.statut === "ARRIVE") c.append(etape("EN_COURSE", m.type === "TAXI" || m.type === "MOTO" ? "Client à bord" : "Chargement commencé", 1), etape("TERMINEE", "Terminé"));
+      if (m.statut === "EN_COURSE") c.append(etape("TERMINEE", "TERMINÉ", 1));
+      c.append(el("div", { className: "vide", textContent: positionActuelle ? "Votre position est envoyée au client toutes les 15 secondes (gardez la page ouverte, à " + hh(new Date()) + ")." : "" }));
+      const disc = el("div", { className: "discussion" }); bulles(disc, m.messages || [], "CHAUFFEUR");
+      const champ = el("input", { placeholder: "Écrire au client…" });
+      const env = async () => { const t = champ.value.trim(); if (!t) return; await rpc("bel_chauffeur_message", { p_slug: slug, p_tel: cTel, p_pin: cPin, p_id: m.id, p_texte: t }); chauffeur(); };
+      champ.addEventListener("keydown", e => { if (e.key === "Enter") env(); });
+      c.append(el("h2", { textContent: "Discussion" }), disc, el("div", { className: "ecrire" }, champ, el("button", { textContent: "Envoyer", onclick: env })));
+      z.append(c);
+    }
+    partagerPosition(actives.filter(m => ["ACCEPTEE", "EN_ROUTE", "ARRIVE", "EN_COURSE"].includes(m.statut)).map(m => m.id));
+    // demandes ouvertes
+    const ouv = r.ouvertes || [];
+    const co = el("div", { className: "carte" }, el("h2", { textContent: "Demandes en attente" }));
+    if (!ouv.length) co.append(el("p", { className: "vide", textContent: "Aucune demande pour le moment." }));
+    let nouvelle = false;
+    for (const m of ouv) {
+      if (!connues.has(m.id)) { nouvelle = connues.size > 0 || ouv.length > 0; connues.add(m.id); }
+      const km = positionActuelle && m.lat != null ? " — à " + distanceKm(positionActuelle[0], positionActuelle[1], m.lat, m.lng).toFixed(1).replace(".", ",") + " km de vous" : "";
+      co.append(el("div", { className: "course" }, el("b", { textContent: NOMS[m.type] + " — " + m.lieu + (m.destination ? " → " + m.destination : "") }),
+        el("div", { className: "vide", textContent: "Demandé à " + hh(m.cree) + km }), m.details ? el("div", { textContent: m.details }) : null,
+        m.prix_estime != null ? el("div", {}, el("b", { textContent: m.prix_estime + " F" }), " — " + String(m.distance_km).replace(".", ",") + " km") : null,
+        el("button", { className: "petit plein", textContent: "J'ACCEPTE", onclick: () => accepter(m.id) })));
+    }
+    if (nouvelle && ouv.length) bip();
+    z.append(co);
+  } catch (e) { $("cMsg").replaceChildren(el("div", { className: "msg err", textContent: e.message })); }
+  minuteurC = setTimeout(chauffeur, 15000);
+}
+async function accepter(id) {
+  const r = await rpc("bel_chauffeur_accepter", { p_slug: slug, p_tel: cTel, p_pin: cPin, p_id: id });
+  if (r.erreur) alert(erreur(r)); chauffeur();
+}
+async function avancer(id, etape) {
+  let prix = null;
+  if (etape === "TERMINEE") { const mm = (dernieresMiennes || []).find(x => x.id === id); const p = prompt("Prix payé par le client (F) :", mm && mm.prix_estime != null ? mm.prix_estime : ""); if (p === null) return; prix = parseInt(p.replace(/[^0-9]/g, ""), 10); if (isNaN(prix)) return alert(ERREURS.prix); }
+  if (etape === "ABANDON" && !confirm("Rendre cette demande ? Un autre chauffeur la prendra.")) return;
+  const r = await rpc("bel_chauffeur_etape", { p_slug: slug, p_tel: cTel, p_pin: cPin, p_id: id, p_etape: etape, p_prix: prix });
+  if (r.erreur) alert(erreur(r)); chauffeur();
+}
+/** Tant qu'une mission est en cours, le téléphone envoie sa position (toutes les 15 s environ) et l'écran reste allumé. */
+function partagerPosition(ids) {
+  if (!ids.length) { if (guet != null) { navigator.geolocation.clearWatch(guet); guet = null; } clearInterval(envoiAuto); envoiAuto = null; if (verrou) { verrou.release().catch(() => { }); verrou = null; } return; }
+  if (!navigator.geolocation) return;
+  if (guet == null) guet = navigator.geolocation.watchPosition(p => { positionActuelle = [p.coords.latitude, p.coords.longitude, p.coords.accuracy, p.coords.speed]; }, () => { }, { enableHighAccuracy: true, maximumAge: 5000 });
+  const envoyer = () => { if (!positionActuelle) return; for (const id of ids) rpc("bel_chauffeur_position", { p_slug: slug, p_tel: cTel, p_pin: cPin, p_id: id,
+      p_lat: positionActuelle[0], p_lng: positionActuelle[1], p_precision: positionActuelle[2], p_vitesse: positionActuelle[3] }).catch(() => { }); };
+  clearInterval(envoiAuto); envoiAuto = setInterval(envoyer, 15000); envoyer();
+  if (!verrou && navigator.wakeLock) navigator.wakeLock.request("screen").then(v => verrou = v).catch(() => { });
+}
+$("cEntrer").onclick = () => { cTel = $("cTel").value; cPin = $("cPin").value; chauffeur(); };
+$("cPin").addEventListener("keydown", e => { if (e.key === "Enter") $("cEntrer").click(); });
+
+// ------------------------------------------------------------------ démarrage
+if (!slug) $("dMsg").replaceChildren(el("div", { className: "msg err", textContent: "Lien incomplet : demandez le bon lien à l'agence." }));
+else {
+  if (!jetonSuivi) jetonSuivi = memoire("bm_course_" + slug);
+  chargerTarifs(); carteDemande();
+  if (params.get("chauffeur") === "1") onglet("c");
+  else if (jetonSuivi) { onglet("s"); suivre(); }
+}
+</script>
+</body>
+</html>

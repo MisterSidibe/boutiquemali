@@ -1,0 +1,824 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Commander — BoutiqueMali</title>
+<style>
+  :root { --vert:#0F6E56; --vert2:#E1F5EE; --vert3:#085041; --texte:#1d1d1b; --gris:#6b6b66; --bord:#e3e2dc; --fond:#f7f6f2; --rouge:#A32D2D; --ambre:#854F0B; --ambre2:#FAEEDA; }
+  * { box-sizing:border-box; }
+  body { margin:0; font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; color:var(--texte); background:var(--fond); font-size:16px; }
+  header { background:var(--vert); color:#fff; padding:12px 16px 10px; position:sticky; top:0; z-index:5; display:flex; align-items:center; gap:10px; }
+  header .t { flex:1; min-width:0; }
+  header h1 { margin:0; font-size:19px; font-weight:600; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  header p { margin:2px 0 0; font-size:13px; opacity:.9; }
+  header button { background:rgba(255,255,255,.16); color:#fff; border:0; border-radius:18px; padding:8px 12px; font:inherit; font-size:14px; }
+  main { max-width:640px; margin:0 auto; padding:12px 12px 110px; }
+  h2 { margin:0 0 8px; font-size:18px; }
+  .carte { background:#fff; border:1px solid var(--bord); border-radius:12px; padding:14px; margin-bottom:12px; }
+  input, select, textarea { width:100%; font:inherit; padding:11px 12px; border:1px solid var(--bord); border-radius:10px; background:#fff; color:inherit; }
+  textarea { resize:vertical; }
+  label.c { display:block; font-size:14px; color:var(--gris); margin:12px 0 4px; }
+  .produit { display:flex; align-items:center; gap:10px; padding:10px 0; border-bottom:1px solid var(--bord); }
+  .produit:last-child { border-bottom:0; }
+  .produit .nom { flex:1; min-width:0; }
+  .produit .nom b { display:block; font-weight:500; }
+  .produit .nom span { font-size:14px; color:var(--gris); }
+  .badge { display:inline-block; font-size:12px; padding:2px 8px; border-radius:10px; background:var(--ambre2); color:var(--ambre); margin-left:4px; }
+  .qte { display:flex; align-items:center; gap:6px; }
+  .qte button { width:38px; height:38px; border-radius:50%; border:1px solid var(--bord); background:#fff; font-size:20px; line-height:1; color:var(--vert); }
+  .qte output { min-width:22px; text-align:center; font-weight:600; }
+  .bouton { display:block; width:100%; padding:14px; border:0; border-radius:12px; background:var(--vert); color:#fff; font:inherit; font-weight:600; font-size:17px; }
+  .bouton.second { background:#fff; color:var(--vert); border:1px solid var(--vert); margin-top:8px; }
+  .bouton.danger { background:#fff; color:var(--rouge); border:1px solid var(--rouge); margin-top:8px; }
+  .bouton:disabled { opacity:.5; }
+  .lien { background:none; border:0; color:var(--vert); font:inherit; text-decoration:underline; padding:8px 0; }
+  #barre { position:fixed; left:0; right:0; bottom:0; background:#fff; border-top:1px solid var(--bord); padding:10px 12px calc(10px + env(safe-area-inset-bottom)); display:none; }
+  #barre .int { max-width:640px; margin:0 auto; display:flex; gap:10px; align-items:center; }
+  #barre .total { flex:1; font-size:15px; }
+  #barre .total b { display:block; font-size:18px; }
+  #barre .bouton { width:auto; padding:13px 22px; }
+  .onglets { display:flex; gap:6px; margin-bottom:12px; overflow-x:auto; }
+  .onglets button { flex:1; white-space:nowrap; padding:10px 8px; border-radius:10px; border:1px solid var(--bord); background:#fff; font:inherit; font-size:15px; color:var(--texte); }
+  .onglets button.actif { background:var(--vert); color:#fff; border-color:var(--vert); }
+  .puces { display:flex; flex-wrap:wrap; gap:8px; }
+  .puces button { padding:10px 12px; border-radius:10px; border:1px solid var(--bord); background:#fff; font:inherit; font-size:15px; color:var(--texte); }
+  .puces button.choisi { background:var(--vert2); border-color:var(--vert); color:var(--vert3); font-weight:600; }
+  .puces button small { display:block; font-size:12px; color:var(--gris); font-weight:400; }
+  .ligne { display:flex; justify-content:space-between; gap:10px; padding:4px 0; }
+  .ligne.total { font-weight:700; font-size:18px; border-top:1px solid var(--bord); margin-top:6px; padding-top:8px; }
+  .gratuit { color:var(--vert); font-weight:600; }
+  .erreur { color:var(--rouge); font-size:14px; margin-top:8px; min-height:1em; }
+  .info { background:var(--vert2); color:var(--vert3); border-radius:10px; padding:12px; font-size:15px; }
+  .attention { background:var(--ambre2); color:var(--ambre); border-radius:10px; padding:12px; font-size:15px; }
+  .grand { font-size:26px; font-weight:700; letter-spacing:.5px; }
+  .etapes { list-style:none; padding:0; margin:8px 0 0; }
+  .etapes li { padding:8px 0 8px 30px; position:relative; color:var(--gris); }
+  .etapes li::before { content:""; position:absolute; left:6px; top:12px; width:12px; height:12px; border-radius:50%; border:2px solid var(--bord); background:#fff; }
+  .etapes li.fait { color:var(--texte); } .etapes li.fait::before { background:var(--vert); border-color:var(--vert); }
+  .etapes li.actuel { font-weight:600; color:var(--vert); }
+  .etapes li small { display:block; font-weight:400; color:var(--gris); font-size:13px; }
+  .reco { display:flex; gap:8px; align-items:center; padding:8px 0; border-bottom:1px solid var(--bord); }
+  .reco:last-child { border-bottom:0; }
+  .reco .src { font-size:13px; color:var(--gris); }
+  .reco select { flex:1; padding:8px; }
+  .reco input[type=number] { width:64px; padding:8px; }
+  .vide { text-align:center; color:var(--gris); padding:30px 10px; }
+  .cache { display:none !important; }
+  #signature { width:100%; height:200px; border:2px dashed var(--vert); border-radius:12px; background:#fff; touch-action:none; display:block; }
+  #apercuOrdo { max-width:100%; max-height:260px; border-radius:10px; display:block; margin:10px auto 0; }
+  .petit { font-size:14px; color:var(--gris); }
+</style>
+</head>
+<body>
+<header>
+  <div class="t"><h1 id="titre">Chargement…</h1><p id="soustitre">Commandez depuis votre téléphone, livraison chez vous</p></div>
+  <button id="btCompte" class="cache">Mon compte</button>
+</header>
+<main>
+  <!-- A. Inscription / connexion -->
+  <section id="ecranAccueil" class="cache">
+    <div class="onglets"><button id="oInscr" class="actif">Je m'inscris</button><button id="oConn">J'ai déjà un compte</button></div>
+    <div class="carte" id="formInscr">
+      <p class="petit" style="margin-top:0">Une seule fois. Vos informations servent seulement à la livraison.</p>
+      <label class="c" for="iNom">Nom</label><input id="iNom" autocomplete="family-name" maxlength="40">
+      <label class="c" for="iPrenom">Prénom</label><input id="iPrenom" autocomplete="given-name" maxlength="40">
+      <label class="c" for="iTel">Téléphone</label><input id="iTel" type="tel" inputmode="tel" autocomplete="tel" placeholder="76 12 34 56" maxlength="20">
+      <label class="c" for="iZone">Quartier ou ville</label><select id="iZone"></select>
+      <label class="c" for="iAdresse">Adresse (rue, porte, repère)</label><input id="iAdresse" autocomplete="street-address" maxlength="200">
+      <label class="c" for="iPin">Choisissez un code secret (8 à 14 chiffres ou lettres)</label><input id="iPin" type="password" maxlength="14" autocomplete="new-password" autocapitalize="off">
+      <p class="petit">Ce code sert à retrouver votre compte sur un autre téléphone. Pas votre numéro de téléphone, pas 12345678. Ne le donnez à personne.</p>
+      <div class="erreur" id="eInscr" role="alert"></div>
+      <button class="bouton" id="btInscr" style="margin-top:8px">Créer mon compte</button>
+    </div>
+    <div class="carte cache" id="formConn">
+      <label class="c" for="cTel">Téléphone</label><input id="cTel" type="tel" inputmode="tel" autocomplete="tel" maxlength="20">
+      <label class="c" for="cPin">Code secret</label><input id="cPin" type="password" maxlength="14" autocomplete="current-password" autocapitalize="off">
+      <div class="erreur" id="eConn" role="alert"></div>
+      <button class="bouton" id="btConn" style="margin-top:8px">Me connecter</button>
+      <button class="lien" id="btOubli">J'ai oublié mon code secret</button>
+      <div id="blocOubli" class="cache">
+        <p class="petit">Un code vous est envoyé par SMS.</p>
+        <label class="c" for="oCode">Code reçu par SMS</label><input id="oCode" inputmode="numeric" maxlength="6" autocomplete="one-time-code">
+        <label class="c" for="oPin">Nouveau code secret (8 à 14 chiffres ou lettres)</label><input id="oPin" type="password" maxlength="14" autocomplete="new-password" autocapitalize="off">
+        <button class="bouton" id="btNouveauPin" style="margin-top:12px">Changer mon code secret</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- B. Vérifier le numéro -->
+  <section id="ecranVerif" class="cache">
+    <div class="carte">
+      <h2>Vérifiez votre numéro</h2>
+      <p>Nous avons envoyé un code par SMS au <b id="vTel"></b>.</p>
+      <label class="c" for="vCode">Code reçu</label><input id="vCode" inputmode="numeric" maxlength="6" autocomplete="one-time-code">
+      <div class="erreur" id="eVerif" role="alert"></div>
+      <button class="bouton" id="btVerif" style="margin-top:8px">Vérifier</button>
+      <button class="lien" id="btRenvoyer">Renvoyer le code</button>
+      <button class="bouton second" id="btPlusTard">Plus tard</button>
+    </div>
+  </section>
+
+  <!-- C. Choisir -->
+  <section id="ecranProduits" class="cache">
+    <div class="onglets" id="modes">
+      <button data-m="catalogue" class="actif">🛒 Produits</button>
+      <button data-m="liste">✍️ Ma liste</button>
+      <button data-m="ordo" id="oOrdo" class="cache">📷 Ordonnance</button>
+    </div>
+    <div id="mCatalogue">
+      <div class="carte" style="padding:10px"><input id="recherche" type="search" placeholder="Chercher un produit…" aria-label="Chercher un produit"></div>
+      <div class="carte" id="listeProduits"></div>
+    </div>
+    <div id="mListe" class="cache">
+      <div class="carte">
+        <p style="margin-top:0">Écrivez ce que vous voulez, comme vous le diriez au vendeur. La machine trouve les produits et les prix.</p>
+        <textarea id="texteListe" rows="5" maxlength="1000" placeholder="ex. 2 riz 25 kg, 3 huile, sucre, 1 savon omo"></textarea>
+        <button class="bouton" id="btTrouver" style="margin-top:10px">Trouver les prix</button>
+      </div>
+      <div class="carte cache" id="resultatListe"></div>
+    </div>
+    <div id="mOrdo" class="cache">
+      <div class="carte">
+        <p style="margin-top:0">Prenez en photo votre ordonnance <b>signée par le médecin</b> (bien à plat : nom du médecin, signature, cachet et date lisibles).
+           Le pharmacien la vérifie et vous envoie le prix. Sans signature du médecin, les médicaments sur ordonnance ne peuvent pas partir.</p>
+        <input type="file" id="fichierOrdo" accept="image/*" capture="environment">
+        <img id="apercuOrdo" class="cache" alt="Photo de l'ordonnance">
+        <label class="c" for="noteOrdo">Un mot pour le pharmacien (facultatif)</label>
+        <textarea id="noteOrdo" rows="2" maxlength="300" placeholder="ex. je préfère le générique"></textarea>
+        <div class="erreur" id="eOrdo"></div>
+        <button class="bouton" id="btOrdoSuite" style="margin-top:8px">Continuer</button>
+      </div>
+    </div>
+    <p id="lienDerniere" class="cache" style="text-align:center;font-size:14px"></p>
+  </section>
+
+  <!-- D. Commander -->
+  <section id="ecranCommande" class="cache">
+    <div class="carte"><h2>Votre commande</h2><div id="recap"></div></div>
+    <div class="carte">
+      <div class="onglets cache" id="choixRetrait" style="margin-bottom:4px">
+        <button id="oLivrer" class="actif">🚚 Me faire livrer</button><button id="oRetrait">🏪 Je viens chercher</button>
+      </div>
+      <div id="blocLieu" class="cache"><label class="c" for="lieu" style="margin-top:4px">Dans quelle boutique venez-vous ?</label><select id="lieu"></select></div>
+      <div class="info cache" id="infoRetrait" style="margin-top:10px"></div>
+      <div id="blocZone"><label class="c" for="zone">Livraison à</label><select id="zone"></select></div>
+      <label class="c" for="repere" id="lRepere">Repère pour le livreur</label><input id="repere" maxlength="200" placeholder="ex. derrière la mosquée, maison bleue">
+      <label class="c" for="telLivraison" id="lTel">Téléphone à appeler à la livraison</label><input id="telLivraison" type="tel" inputmode="tel" autocomplete="tel" maxlength="20">
+      <p class="petit" style="margin-bottom:0" id="pTel">Si le livreur ne trouve pas la maison, il appelle ce numéro (le vôtre ou celui de la personne qui reçoit).</p>
+    </div>
+    <div class="carte" id="blocCreneau">
+      <h2 id="tCreneau">Jour et heure de livraison</h2>
+      <p class="petit" style="margin-top:0">Entre 7h et 23h. Au plus tôt 1 heure après votre commande.</p>
+      <div class="puces" id="jours"></div>
+      <div class="puces" id="heures" style="margin-top:10px"></div>
+    </div>
+    <div class="carte cache" id="blocRegion"><h2>Livraison</h2><div class="info" id="texteRegion"></div></div>
+    <div class="carte">
+      <h2 id="tPaiement">Paiement (avant la livraison)</h2>
+      <select id="mode" aria-label="Mode de paiement"></select>
+      <div class="attention cache" id="aChiffrerInfo" style="margin-top:10px"></div>
+      <div class="erreur" id="eCommande" role="alert"></div>
+      <button class="bouton" id="valider" style="margin-top:12px">Valider la commande</button>
+      <button class="bouton second" id="retour">← Modifier</button>
+    </div>
+  </section>
+
+  <!-- E. Payer -->
+  <section id="ecranPayer" class="cache">
+    <div class="carte">
+      <p style="margin:0 0 8px">Commande <b id="pNumero"></b>. Pour la confirmer, envoyez :</p>
+      <div class="info"><div class="grand" id="pMontant"></div>
+        par <b id="pMode"></b> au numéro marchand<div class="grand" id="pNumeroMarchand"></div></div>
+      <p class="petit">Vous avez 2 heures pour payer. Après le paiement, vous recevez un SMS avec un « ID » (référence de la transaction).</p>
+      <label class="c" for="ref">Référence (ID) de la transaction</label><input id="ref" placeholder="ex. PP251225.1234.A12345" maxlength="60">
+      <label class="c" for="payeur">Numéro qui a payé</label><input id="payeur" type="tel" inputmode="tel" maxlength="20">
+      <div class="erreur" id="ePayer" role="alert"></div>
+      <button class="bouton" id="jaiPaye" style="margin-top:12px">J'ai payé</button>
+      <button class="bouton second" id="pVoirSuivi">Voir ma commande</button>
+    </div>
+  </section>
+
+  <!-- F. Suivi -->
+  <section id="ecranSuivi" class="cache">
+    <div class="carte">
+      <h2>Commande <span id="sNumero"></span></h2>
+      <p id="sQuand" style="margin:0"></p>
+      <ul class="etapes" id="sEtapes"></ul>
+      <p id="sMotif" class="erreur"></p>
+    </div>
+    <div class="carte cache" id="sConfirmer">
+      <h2>La boutique a préparé vos prix</h2>
+      <div id="sNote" class="attention cache" style="margin-bottom:10px"></div>
+      <button class="bouton" id="btAccepter">J'accepte et je paie</button>
+      <button class="bouton danger" id="btRefuser">Non merci, annuler</button>
+    </div>
+    <div class="carte cache" id="sSigner">
+      <h2>Vous avez reçu votre colis ?</h2>
+      <p class="petit" style="margin-top:0">Vérifiez la commande, puis signez avec le doigt dans le cadre.</p>
+      <canvas id="signature" aria-label="Cadre de signature"></canvas>
+      <button class="lien" id="btEffacer">Effacer</button>
+      <label class="c" for="sNom">Nom de la personne qui reçoit</label><input id="sNom" maxlength="60">
+      <div class="erreur" id="eSigner"></div>
+      <button class="bouton" id="btSigner" style="margin-top:8px">Je confirme la réception</button>
+    </div>
+    <div class="carte cache" id="sAnnuler">
+      <div id="sAnnulerInfo" class="petit" style="margin-bottom:8px"></div>
+      <label class="c" for="sMotifAnnul" style="margin-top:0">Pourquoi ? (facultatif)</label><input id="sMotifAnnul" maxlength="150">
+      <div class="erreur" id="eAnnuler"></div>
+      <button class="bouton danger" id="btAnnulerCmd">Annuler ma commande</button>
+    </div>
+    <div class="carte" id="sDetail"></div>
+    <button class="bouton second" id="actualiser">Actualiser</button>
+    <button class="bouton second" id="sRetourBoutique">Retour à la boutique</button>
+    <p class="petit" style="text-align:center">Gardez ce lien pour suivre votre commande.</p>
+  </section>
+
+  <!-- G. Mon compte -->
+  <section id="ecranCompte" class="cache">
+    <div class="carte">
+      <h2 id="mNom"></h2>
+      <p style="margin:0" id="mTel"></p>
+      <button class="lien cache" id="btVerifierNum">Vérifier mon numéro</button>
+      <label class="c" for="mZone">Quartier ou ville</label><select id="mZone"></select>
+      <label class="c" for="mAdresse">Adresse</label><input id="mAdresse" maxlength="200">
+      <div class="erreur" id="eCompte"></div>
+      <button class="bouton second" id="btEnregistrer">Enregistrer l'adresse</button>
+    </div>
+    <div class="carte"><h2>Mes commandes</h2><div id="mCommandes"></div></div>
+    <button class="bouton second" id="btRetourBoutique">Retour à la boutique</button>
+    <button class="bouton danger" id="btDeconnexion">Me déconnecter de ce téléphone</button>
+  </section>
+
+  <div id="erreurGenerale" class="carte vide cache"></div>
+</main>
+<div id="barre"><div class="int"><div class="total"><span id="nbArticles"></span><b id="totalPanier"></b></div><button class="bouton" id="commander">Commander</button></div></div>
+
+<script>
+// ---- Réglages du serveur (les mêmes que dans la caisse : abonnement.properties) ----
+const SERVEUR = "https://rykyammsstbgztffmcju.supabase.co";
+const CLE_ANON = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InJ5a3lhbW1zc3RiZ3p0ZmZtY2p1Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTg0ODI4NDUsImV4cCI6MjExNDA1ODg0NX0.6cC_VOgwbg4Hj0GZQtjbS9X8x7NQwa8GuX2AI6XvrUw";
+
+const $ = id => document.getElementById(id);
+const params = new URLSearchParams(location.search);
+const essai = params.get("serveur") && /^http:\/\/(127\.0\.0\.1|localhost)(:\d+)?$/.test(params.get("serveur"));   // essais en local seulement
+const serveur = essai ? params.get("serveur") : SERVEUR;
+const cle = essai ? (params.get("cle") || CLE_ANON) : CLE_ANON;
+const slug = params.get("b");
+const TZ = "Africa/Bamako";
+const MODES = { orange_money: "Orange Money", moov_money: "Moov Money", wave: "Wave", credit: "Crédit (client fidèle)" };
+const ETAPES = [["A_CHIFFRER","Commande reçue — la boutique prépare les prix"],["A_CONFIRMER","Prix envoyés — à vous d'accepter"],
+                ["A_PAYER","En attente du paiement"],["PAIEMENT_DECLARE","Paiement envoyé — la boutique vérifie"],["PAYEE","Paiement confirmé"],
+                ["EN_PREPARATION","En préparation"],["EN_LIVRAISON","En route vers vous"],["LIVREE","Livrée"],["RETOUR","Retour : marchandise à rapporter"]];
+let retraitChoisi = false;
+let cat = null, moi = null, panier = {}, demande = "", ordonnance = null, creneauChoisi = null, jourChoisi = null, commande = null, suiviActuel = null, minuteur = null;
+let memo = {};
+function memoire(k, v) {
+  try { if (v === undefined) return localStorage.getItem(k); if (v === null) localStorage.removeItem(k); else localStorage.setItem(k, v); return v; }
+  catch (e) { if (v === undefined) return memo[k] || null; if (v === null) delete memo[k]; else memo[k] = v; return v; }
+}
+const jeton = v => memoire("bm_jeton_" + slug, v);
+
+const f = n => new Intl.NumberFormat("fr-FR").format(Math.round(n)).replace(/\u202f|\u00a0/g, " ") + " F";
+const hh = d => { const s = d.toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit", timeZone: TZ }); return s.replace(":00", "h").replace(":", "h"); };
+const jourLong = d => { const j = d.toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "long", timeZone: TZ }); return j.charAt(0).toUpperCase() + j.slice(1); };
+const jourCle = d => d.toLocaleDateString("fr-CA", { timeZone: TZ });   // AAAA-MM-JJ
+const quand = (a, b) => jourLong(new Date(a)) + ", de " + hh(new Date(a)) + " à " + hh(new Date(b));
+const datePrevue = s => { const [y, m, d] = s.split("-").map(Number); return jourLong(new Date(Date.UTC(y, m - 1, d, 12))); };
+function el(tag, props, ...enfants) { const e = document.createElement(tag); Object.assign(e, props || {}); for (const x of enfants) if (x != null) e.append(x); return e; }
+
+async function rpc(fn, corps) {
+  const r = await fetch(serveur.replace(/\/+$/, "") + "/rest/v1/rpc/" + fn, { method: "POST",
+    headers: { "apikey": cle, "Authorization": "Bearer " + cle, "Content-Type": "application/json" }, body: JSON.stringify(corps) });
+  if (!r.ok) throw new Error("Le serveur ne répond pas. Vérifiez votre connexion internet.");
+  return r.json();
+}
+const ERREURS = { boutique: "Cette boutique n'existe pas (vérifiez le lien).", telephone: "Numéro de téléphone incorrect.", nom: "Écrivez votre nom.", prenom: "Écrivez votre prénom.",
+  adresse: "Écrivez votre adresse.", pin: "Code secret : 8 à 14 chiffres ou lettres, pas trop simple (pas 12345678, pas votre numéro de téléphone).", tel_livraison: "Écrivez le numéro à appeler à la livraison (8 chiffres).", deja_inscrit: "Ce numéro a déjà un compte : touchez « J'ai déjà un compte ».",
+  inconnu: "Pas de compte avec ce numéro. Inscrivez-vous.", bloque: "Trop d'essais. Réessayez dans 1 heure, ou « J'ai oublié mon code secret ».",
+  code: "Code incorrect ou expiré.", sms: "La boutique ne peut pas envoyer de SMS pour le moment. Appelez la boutique.", trop_de_codes: "Trop de codes demandés. Attendez une heure.",
+  connexion: "Reconnectez-vous.", mode: "Ce mode de paiement n'est pas disponible.", zone: "Choisissez où livrer.", creneau: "Ce créneau n'est plus disponible (il faut commander au moins 1 heure avant).",
+  creneau_plein: "Ce créneau vient d'être rempli, choisissez-en un autre.", panier: "Votre commande est vide.", quantite: "Quantité incorrecte.",
+  produit: "Un produit n'est plus en vente.", stock: "Il n'en reste plus assez.", trop_de_commandes: "Vous avez déjà 3 commandes en attente. Terminez-les d'abord.",
+  occupe: "La boutique reçoit beaucoup de commandes, réessayez plus tard.", liste_noire: "", credit: "", reference: "Écrivez la référence (ID) reçue par SMS.", ordonnance: "Ce médicament demande une ordonnance signée par un médecin : ajoutez sa photo.",
+  photo: "La photo n'a pas pu être envoyée. Reprenez-la.", signature: "Signez dans le cadre.", etape: "Cette commande ne peut plus être changée.", introuvable: "Commande introuvable." };
+function message(r) { if (r.erreur === "credit") return r.disponible > 0 ? "Votre crédit ne suffit pas : encore " + f(r.disponible) + " possible. Retirez des articles ou payez par mobile money." : "Le paiement à crédit est réservé aux clients fidèles choisis par la boutique."; if (r.erreur === "liste_noire") return "Vous avez annulé un paiement : vous devez " + f(r.credit) + " à la boutique. Payez votre dette pour commander à nouveau."; if (r.erreur === "stock") return "Il ne reste que " + r.reste + " « " + r.nom + " »."; if (r.erreur === "pin" && r.reste !== undefined) return "Code secret incorrect (encore " + r.reste + " essai(s))."; return ERREURS[r.erreur] || ("Erreur : " + r.erreur); }
+const ECRANS = ["ecranAccueil","ecranVerif","ecranProduits","ecranCommande","ecranPayer","ecranSuivi","ecranCompte","erreurGenerale"];
+function montrer(id) {
+  for (const s of ECRANS) $(s).classList.toggle("cache", s !== id);
+  $("barre").style.display = id === "ecranProduits" && (Object.keys(panier).length || demande) ? "block" : "none";
+  $("btCompte").classList.toggle("cache", !jeton() || id === "ecranAccueil" || id === "ecranCompte");
+  if (id !== "ecranSuivi" && minuteur) { clearInterval(minuteur); minuteur = null; }
+  window.scrollTo(0, 0);
+}
+function erreurGenerale(t) { $("erreurGenerale").textContent = t; montrer("erreurGenerale"); }
+async function occupe(bouton, travail) { bouton.disabled = true; try { await travail(); } finally { bouton.disabled = false; } }
+
+function remplirZones(select, choix) {
+  select.replaceChildren(new Option("— choisir —", ""));
+  const qs = cat.zones.filter(z => z.type === "quartier"), rs = cat.zones.filter(z => z.type === "region");
+  if (qs.length) { const g = el("optgroup", { label: "Bamako (livraison à l'heure choisie)" }); for (const z of qs) g.append(new Option(z.nom + " — " + (z.prix ? f(z.prix) : "gratuit"), z.nom)); select.append(g); }
+  if (rs.length) { const g = el("optgroup", { label: "Régions (livraison en quelques jours)" }); for (const z of rs) g.append(new Option(z.nom + " — " + f(z.prix) + ", " + z.jours + " jour" + (z.jours > 1 ? "s" : ""), z.nom)); select.append(g); }
+  select.value = choix && cat.zones.some(z => z.nom === choix) ? choix : "";
+}
+
+// ---------- A. compte ----------
+function ongletAccueil(inscr) { $("oInscr").classList.toggle("actif", inscr); $("oConn").classList.toggle("actif", !inscr); $("formInscr").classList.toggle("cache", !inscr); $("formConn").classList.toggle("cache", inscr); }
+async function inscrire() {
+  const e = $("eInscr"); e.textContent = "";
+  if (!$("iZone").value) return e.textContent = "Choisissez votre quartier ou votre ville.";
+  const r = await rpc("bel_inscrire", { p_slug: slug, p_nom: $("iNom").value, p_prenom: $("iPrenom").value, p_adresse: $("iAdresse").value,
+                                        p_zone: $("iZone").value, p_tel: $("iTel").value, p_pin: $("iPin").value });
+  if (r.erreur) return e.textContent = message(r);
+  jeton(r.jeton); $("iPin").value = "";
+  await chargerMoi();
+  if (r.code_envoye) { $("vTel").textContent = $("iTel").value; $("vCode").value = ""; $("eVerif").textContent = ""; montrer("ecranVerif"); }
+  else montrer("ecranProduits");
+}
+async function connecter() {
+  const e = $("eConn"); e.textContent = "";
+  const r = await rpc("bel_connexion", { p_slug: slug, p_tel: $("cTel").value, p_pin: $("cPin").value });
+  if (r.erreur) return e.textContent = message(r);
+  jeton(r.jeton); $("cPin").value = ""; await chargerMoi(); montrer("ecranProduits");
+}
+async function pinOublie() {
+  const e = $("eConn"); e.textContent = "";
+  if ($("cTel").value.replace(/\D/g, "").length < 8) return e.textContent = "Écrivez d'abord votre numéro de téléphone.";
+  const r = await rpc("bel_pin_oublie", { p_slug: slug, p_tel: $("cTel").value });
+  if (r.erreur) return e.textContent = message(r);
+  $("blocOubli").classList.remove("cache");
+}
+async function nouveauPin() {
+  const e = $("eConn"); e.textContent = "";
+  const r = await rpc("bel_nouveau_pin", { p_slug: slug, p_tel: $("cTel").value, p_code: $("oCode").value.trim(), p_pin: $("oPin").value });
+  if (r.erreur) return e.textContent = message(r);
+  jeton(r.jeton); await chargerMoi(); montrer("ecranProduits");
+}
+async function verifier(code) {
+  const e = $("eVerif"); e.textContent = "";
+  const r = await rpc("bel_verifier", { p_slug: slug, p_jeton: jeton(), p_code: code });
+  if (r.erreur) return e.textContent = message(r);
+  if (r.envoye) { e.textContent = "Nouveau code envoyé."; return; }
+  await chargerMoi(); montrer("ecranProduits");
+}
+async function chargerMoi() {
+  if (!jeton()) { moi = null; return null; }
+  const r = await rpc("bel_moi", { p_slug: slug, p_jeton: jeton(), p_adresse: null, p_zone: null });
+  if (r.erreur) { jeton(null); moi = null; return null; }
+  moi = r; $("soustitre").textContent = "Bonjour " + r.prenom + " · " + (cat && cat.boutique.type !== "boutique" ? "envoyez votre ordonnance, on vous livre" : "commandez, on vous livre");
+  return r;
+}
+function ouvrirCompte() {
+  $("mNom").textContent = moi.prenom + " " + moi.nom;
+  $("mTel").textContent = moi.tel + (moi.verifie ? "  ✔ numéro vérifié" : "  (numéro pas encore vérifié)");
+  $("eCompte").textContent = "";
+  if (moi.liste_noire) $("mTel").textContent += " — ⛔ vous devez " + f(moi.credit) + " à la boutique (paiement annulé).";
+  $("btVerifierNum").classList.toggle("cache", moi.verifie || !cat.boutique.sms);
+  remplirZones($("mZone"), moi.zone); $("mAdresse").value = moi.adresse || "";
+  const l = $("mCommandes"); l.replaceChildren();
+  if (!moi.commandes.length) l.append(el("p", { className: "petit", textContent: "Pas encore de commande." }));
+  for (const c of moi.commandes) {
+    const lib = (ETAPES.find(x => x[0] === c.statut) || [, c.statut === "ANNULEE" ? "Annulée" : c.statut === "EXPIREE" ? "Expirée (pas payée)" : c.statut])[1];
+    const a = el("a", { href: "?b=" + encodeURIComponent(slug) + "&suivi=" + encodeURIComponent(c.suivi), textContent: "N°" + c.numero });
+    l.append(el("div", { className: "ligne" }, el("span", {}, a, " · " + new Date(c.cree_le).toLocaleDateString("fr-FR", { timeZone: TZ })), el("span", { className: "petit", textContent: lib + " · " + f(c.total) })));
+  }
+  montrer("ecranCompte");
+}
+
+// ---------- C. choisir ----------
+function choisirMode(m) {
+  for (const b of $("modes").children) b.classList.toggle("actif", b.dataset.m === m);
+  $("mCatalogue").classList.toggle("cache", m !== "catalogue"); $("mListe").classList.toggle("cache", m !== "liste"); $("mOrdo").classList.toggle("cache", m !== "ordo");
+}
+function dessinerProduits() {
+  const q = sansAccents($("recherche").value.trim()), liste = $("listeProduits");
+  liste.replaceChildren();
+  const ps = cat.produits.filter(p => !q || sansAccents(p.nom).includes(q));
+  if (!ps.length) liste.append(el("div", { className: "vide", textContent: q ? "Aucun produit trouvé. Essayez « Écrire ma liste »." : "Aucun produit disponible pour le moment." }));
+  for (const p of ps) {
+    const o = el("output", { textContent: panier[p.code] || 0 });
+    const moins = el("button", { textContent: "−", onclick: () => { const v = (panier[p.code] || 0) - 1; if (v <= 0) delete panier[p.code]; else panier[p.code] = v; o.textContent = panier[p.code] || 0; majBarre(); } });
+    const plus = el("button", { textContent: "+", onclick: () => { const v = (panier[p.code] || 0) + 1; if (v > p.stock) return; panier[p.code] = v; o.textContent = v; majBarre(); } });
+    moins.setAttribute("aria-label", "Enlever un " + p.nom); plus.setAttribute("aria-label", "Ajouter un " + p.nom);
+    const nom = el("b", { textContent: p.nom }); if (p.ordonnance) nom.append(el("span", { className: "badge", textContent: "sur ordonnance" }));
+    liste.append(el("div", { className: "produit" }, el("div", { className: "nom" }, nom, el("span", { textContent: f(p.prix) })), el("div", { className: "qte" }, moins, o, plus)));
+  }
+}
+const prixDe = c => cat.produits.find(p => p.code === c).prix;
+function sousTotal() { return Object.entries(panier).reduce((t, [c, q]) => t + q * prixDe(c), 0); }
+function majBarre() {
+  const n = Object.values(panier).reduce((a, b) => a + b, 0);
+  $("nbArticles").textContent = n + " article" + (n > 1 ? "s" : "") + (demande ? " + votre liste" : "") + (ordonnance ? " + ordonnance" : "");
+  $("totalPanier").textContent = f(sousTotal()) + (demande || ordonnance ? " + à chiffrer" : "");
+  $("barre").style.display = n || demande || ordonnance ? "block" : "none";
+}
+
+// « La machine lit la liste » : on reconnaît les produits du catalogue dans ce que le client a écrit.
+function sansAccents(s) { return s.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, ""); }
+const NOMBRES = { un: 1, une: 1, deux: 2, trois: 3, quatre: 4, cinq: 5, six: 6, sept: 7, huit: 8, neuf: 9, dix: 10, douze: 12, quinze: 15, vingt: 20 };
+const VIDES = new Set(["de", "du", "des", "la", "le", "les", "et", "un", "une", "pour", "avec", "paquet", "paquets", "boite", "boites", "sachet", "sachets", "bouteille", "bouteilles", "pot", "pots", "moi", "svp", "s'il", "vous", "plait", "aussi", "en", "au", "aux", "d", "l"]);
+function mots(s) { return sansAccents(s).replace(/[^a-z0-9 ]+/g, " ").split(/\s+/).filter(Boolean); }
+function racine(m) { return m.length > 3 ? m.replace(/(es|s|x)$/, "") : m; }
+function proche(a, b) {
+  if (a === b) return true;
+  if (a.length >= 3 && b.startsWith(a)) return true;
+  if (Math.min(a.length, b.length) < 5 || Math.abs(a.length - b.length) > 1) return false;
+  let i = 0, j = 0, diff = 0;
+  while (i < a.length && j < b.length) { if (a[i] === b[j]) { i++; j++; continue; } if (++diff > 1) return false; if (a.length > b.length) i++; else if (b.length > a.length) j++; else { i++; j++; } }
+  return diff + (a.length - i) + (b.length - j) <= 1;
+}
+function reconnaitre(texte) {
+  const res = [];
+  for (const brut of texte.split(/[\n,;+]|\bet\b/i)) {
+    const t = brut.trim(); if (!t) continue;
+    let ws = mots(t), qte = 1;
+    const m = ws.findIndex(w => /^\d+$/.test(w) || NOMBRES[w]);
+    if (m === 0 || (m > 0 && m === ws.length - 1)) { qte = /^\d+$/.test(ws[m]) ? parseInt(ws[m], 10) : NOMBRES[ws[m]]; ws.splice(m, 1); }
+    const cles = ws.filter(w => !VIDES.has(w)).map(racine);
+    if (!cles.length) continue;
+    const scores = cat.produits.map(p => {
+      const pm = mots(p.nom).map(racine);
+      const trouves = cles.filter(c => pm.some(x => proche(c, x) || (/^\d+$/.test(c) && x.startsWith(c)))).length;
+      return { p, s: trouves / cles.length + trouves * 0.01 - p.nom.length * 0.0001, trouves };
+    }).filter(x => x.trouves > 0 && x.s >= 0.5).sort((a, b) => b.s - a.s);
+    res.push({ texte: t, qte: Math.min(Math.max(qte, 1), 999), choix: scores.slice(0, 4).map(x => x.p) });
+  }
+  return res;
+}
+function trouverPrix() {
+  const texte = $("texteListe").value.trim(), zone = $("resultatListe");
+  zone.replaceChildren(); zone.classList.remove("cache");
+  if (!texte) { zone.append(el("p", { textContent: "Écrivez d'abord votre liste." })); return; }
+  const res = reconnaitre(texte);
+  zone.append(el("h2", { textContent: "Ce que la machine a trouvé" }));
+  const lignes = [];
+  for (const r of res) {
+    const sel = el("select");
+    for (const p of r.choix) sel.append(new Option(p.nom + " — " + f(p.prix) + (p.ordonnance ? " (ordonnance)" : ""), p.code));
+    sel.append(new Option(r.choix.length ? "Ce n'est pas ça : la boutique me dira le prix" : "Pas trouvé : la boutique me dira le prix", ""));
+    const q = el("input", { type: "number", min: 1, max: 999, value: r.qte }); q.setAttribute("aria-label", "Quantité");
+    const total = el("b", { style: "min-width:72px;text-align:right" });
+    const maj = () => { total.textContent = sel.value ? f(prixDe(sel.value) * Math.max(1, parseInt(q.value || "1", 10))) : "?"; };
+    sel.onchange = maj; q.oninput = maj; maj();
+    lignes.push({ r, sel, q });
+    zone.append(el("div", { className: "reco" }, el("div", { style: "flex:1;min-width:0" }, el("div", { className: "src", textContent: "« " + r.texte + " »" }), sel), q, total));
+  }
+  if (!res.length) zone.append(el("p", { textContent: "Rien trouvé. La boutique lira votre liste et vous enverra les prix." }));
+  const ajouter = el("button", { className: "bouton", textContent: "Ajouter à ma commande", style: "margin-top:12px" });
+  ajouter.onclick = () => {
+    const reste = [];
+    for (const { r, sel, q } of lignes) {
+      const n = Math.max(1, parseInt(q.value || "1", 10));
+      if (sel.value) { const p = cat.produits.find(x => x.code === sel.value); panier[p.code] = Math.min((panier[p.code] || 0) + n, p.stock); }
+      else reste.push((n > 1 ? n + " " : "") + r.texte);
+    }
+    if (!res.length) reste.push(texte);
+    demande = [demande, ...reste].filter(Boolean).join(", ");
+    $("texteListe").value = ""; zone.classList.add("cache");
+    dessinerProduits(); majBarre(); ouvrirCommande();
+  };
+  zone.append(ajouter);
+}
+
+// Photo d'ordonnance : réduite dans le téléphone avant l'envoi (moins de données internet).
+function lireImage(fichier) {
+  return new Promise((ok, ko) => {
+    const lecteur = new FileReader();
+    lecteur.onerror = () => ko(new Error("Photo illisible."));
+    lecteur.onload = () => {
+      const im = new Image();
+      im.onerror = () => ko(new Error("Ce fichier n'est pas une photo."));
+      im.onload = () => {
+        let taille = 1400, qualite = 0.72, url;
+        do {
+          const k = Math.min(1, taille / Math.max(im.width, im.height));
+          const c = el("canvas", { width: Math.round(im.width * k), height: Math.round(im.height * k) });
+          const g = c.getContext("2d"); g.fillStyle = "#fff"; g.fillRect(0, 0, c.width, c.height); g.drawImage(im, 0, 0, c.width, c.height);
+          url = c.toDataURL("image/jpeg", qualite);
+          taille -= 200; qualite -= 0.08;
+        } while (url.length > 850000 && taille > 500);
+        ok(url);
+      };
+      im.src = lecteur.result;
+    };
+    lecteur.readAsDataURL(fichier);
+  });
+}
+
+// ---------- D. commander ----------
+function lieuChoisi() { return (cat.boutique.lieux || []).find(l => l.nom === $("lieu").value); }
+function zoneChoisie() { return retraitChoisi ? (lieuChoisi() ? { nom: "RETRAIT:" + lieuChoisi().nom, prix: 0, type: "retrait", jours: 0 } : null) : cat.zones.find(z => z.nom === $("zone").value); }
+function majLieu() {
+  const l = lieuChoisi();
+  $("infoRetrait").classList.toggle("cache", !retraitChoisi || !l);
+  if (l) $("infoRetrait").textContent = "À retirer à " + l.nom + " : " + l.adresse + ". Pas de transport.";
+  memoire("bm_lieu_" + slug, $("lieu").value);
+  dessinerRecap(); dessinerCreneaux();
+}
+function choisirRetrait(oui) {
+  retraitChoisi = oui; creneauChoisi = null;
+  $("oLivrer").classList.toggle("actif", !oui); $("oRetrait").classList.toggle("actif", oui);
+  $("blocZone").classList.toggle("cache", oui);
+  const lieux = cat.boutique.lieux || [], sel = $("lieu"), avant = sel.value || memoire("bm_lieu_" + slug);
+  sel.replaceChildren(...(lieux.length > 1 ? [new Option("— choisir la boutique —", "")] : []), ...lieux.map(l => new Option(l.nom + " — " + l.adresse, l.nom)));
+  if (lieux.some(l => l.nom === avant)) sel.value = avant;
+  $("blocLieu").classList.toggle("cache", !oui || lieux.length < 2);
+  $("infoRetrait").classList.toggle("cache", !oui || !lieuChoisi());
+  if (lieuChoisi()) $("infoRetrait").textContent = "À retirer à " + lieuChoisi().nom + " : " + lieuChoisi().adresse + ". Pas de transport.";
+  $("repere").parentNode && ($("lRepere").classList.toggle("cache", oui), $("repere").classList.toggle("cache", oui));
+  $("lTel").textContent = oui ? "Votre téléphone (si la boutique doit vous joindre)" : "Téléphone à appeler à la livraison";
+  $("pTel").classList.toggle("cache", oui);
+  $("tCreneau").textContent = oui ? "Jour et heure où vous venez" : "Jour et heure de livraison";
+  $("tPaiement").textContent = oui ? "Paiement (avant de venir)" : "Paiement (avant la livraison)";
+  dessinerRecap(); dessinerCreneaux();
+}
+function transport() {
+  const z = zoneChoisie(); if (!z) return null;
+  const g = cat.boutique.gratuit_au_dessus; return z.type === "quartier" && g > 0 && sousTotal() >= g ? 0 : z.prix;
+}
+function dessinerRecap() {
+  const r = $("recap"); r.replaceChildren();
+  const ligne = (a, b, cls) => { const y = el("span", { textContent: b }); r.append(el("div", { className: "ligne" + (cls ? " " + cls : "") }, el("span", { textContent: a }), y)); return y; };
+  for (const [c, q] of Object.entries(panier)) { const p = cat.produits.find(x => x.code === c); ligne(q + " × " + p.nom, f(q * p.prix)); }
+  if (demande) { const d = el("div", { className: "ligne" }, el("span", { textContent: "Votre liste / message : « " + demande + " »" }), el("span", { textContent: "prix à venir" })); r.append(d);
+    d.append(el("button", { className: "lien", textContent: "retirer", onclick: () => { demande = ""; majBarre(); dessinerRecap(); } })); }
+  if (ordonnance) r.append(el("div", { className: "ligne" }, el("span", { textContent: "Photo de l'ordonnance" }), el("span", { textContent: "✔" })));
+  const t = transport(), z = zoneChoisie(), g = cat.boutique.gratuit_au_dessus;
+  const y = ligne("Transport", retraitChoisi ? "aucun (vous venez chercher)" : t === null ? "choisissez où livrer" : t === 0 ? "GRATUIT" : f(t)); if (t === 0 && !retraitChoisi) y.className = "gratuit";
+  ligne(demande || ordonnance ? "Total connu (le reste à venir)" : "Total à payer", f(sousTotal() + (t || 0)), "total");
+  if (z && z.type === "quartier" && g > 0 && sousTotal() < g) r.append(el("p", { className: "petit", textContent: "Transport gratuit dans Bamako à partir de " + f(g) + " d'achats (encore " + f(g - sousTotal()) + ")." }));
+  const requise = Object.keys(panier).some(c => cat.produits.find(p => p.code === c).ordonnance);
+  if (requise && !ordonnance) r.append(el("p", { className: "erreur", textContent: "Un médicament demande une ordonnance signée par un médecin : ajoutez sa photo (onglet « Ordonnance »)." }));
+  $("aChiffrerInfo").classList.toggle("cache", !(demande || ordonnance));
+  $("aChiffrerInfo").textContent = "La boutique va " + (ordonnance ? "vérifier l'ordonnance et " : "") + "vous envoyer le prix total. Vous paierez seulement après avoir accepté.";
+}
+function dessinerCreneaux() {
+  const z = zoneChoisie();
+  $("blocCreneau").classList.toggle("cache", !z || z.type === "region");
+  $("blocRegion").classList.toggle("cache", !z || z.type !== "region");
+  if (z && z.type === "region") {
+    const d = new Date(); d.setUTCDate(d.getUTCDate() + z.jours);
+    $("texteRegion").textContent = z.nom + " : livraison en " + z.jours + " jour" + (z.jours > 1 ? "s" : "") + ", prévue vers le " + jourLong(d) + ".";
+  }
+  const jours = $("jours"), heures = $("heures"); jours.replaceChildren(); heures.replaceChildren();
+  if (!z || z.type === "region") return;
+  if (!cat.creneaux.length) { jours.append(el("p", { className: "petit", textContent: "Aucun créneau libre pour le moment. Réessayez plus tard ou appelez la boutique." })); return; }
+  const parJour = new Map();
+  for (const k of cat.creneaux) { const j = jourCle(new Date(k.debut)); if (!parJour.has(j)) parJour.set(j, []); parJour.get(j).push(k); }
+  const auj = jourCle(new Date()), dem = jourCle(new Date(Date.now() + 86400000));
+  if (!parJour.has(jourChoisi)) jourChoisi = parJour.keys().next().value;
+  for (const [j, ks] of parJour) {
+    const d = new Date(ks[0].debut);
+    const nom = j === auj ? "Aujourd'hui" : j === dem ? "Demain" : d.toLocaleDateString("fr-FR", { weekday: "short", day: "numeric", timeZone: TZ });
+    const b = el("button", { className: j === jourChoisi ? "choisi" : "", onclick: () => { jourChoisi = j; creneauChoisi = null; dessinerCreneaux(); } }, nom);
+    jours.append(b);
+  }
+  // aujourd'hui : créneaux d'une heure à partir de 1 heure après maintenant (ex. 10h15 → 11h15, 12h15…)
+  let duJour = parJour.get(jourChoisi);
+  if (jourChoisi === auj && duJour.length) {
+    const d0 = new Date(duJour[0].debut).getTime();
+    duJour = duJour.filter(k => ((new Date(k.debut).getTime() - d0) / 60000) % 60 === 0);
+  }
+  for (const k of duJour) {
+    const b = el("button", { className: k.id === creneauChoisi ? "choisi" : "", onclick: () => { creneauChoisi = k.id; dessinerCreneaux(); } },
+                 hh(new Date(k.debut)) + "–" + hh(new Date(k.fin)), el("small", { textContent: k.places <= 2 ? k.places + " place" + (k.places > 1 ? "s" : "") : "libre" }));
+    heures.append(b);
+  }
+}
+function ouvrirCommande() {
+  remplirZones($("zone"), $("zone").value || (moi && moi.zone));
+  $("choixRetrait").classList.toggle("cache", !cat.boutique.retrait);
+  if (!cat.boutique.retrait && retraitChoisi) retraitChoisi = false;
+  choisirRetrait(retraitChoisi);
+  $("repere").value = $("repere").value || memoire("bm_repere_" + slug) || "";
+  $("telLivraison").value = $("telLivraison").value || memoire("bm_tel_livraison_" + slug) || (moi ? moi.tel : "");
+  const m = $("mode"); const avant = m.value; m.replaceChildren(); for (const x of cat.boutique.modes) m.append(new Option(MODES[x] || x, x));
+  if (moi && moi.credit_disponible != null) m.append(new Option("Crédit (client fidèle) — encore " + f(moi.credit_disponible) + " possible", "credit"));
+  if (avant) m.value = avant;
+  $("eCommande").textContent = ""; dessinerRecap(); dessinerCreneaux(); montrer("ecranCommande");
+}
+async function valider() {
+  const e = $("eCommande"); e.textContent = "";
+  const z = zoneChoisie();
+  if (!z) return e.textContent = retraitChoisi ? "Choisissez la boutique où vous venez." : "Choisissez où livrer.";
+  if (z.type !== "region" && !creneauChoisi) return e.textContent = retraitChoisi ? "Choisissez le jour et l'heure où vous venez." : "Choisissez le jour et l'heure de livraison.";
+  if ($("telLivraison").value.replace(/\D/g, "").length < 8) return e.textContent = "Écrivez le numéro à appeler à la livraison (8 chiffres).";
+  if (!$("mode").value) return e.textContent = "La boutique n'a pas encore de numéro de paiement.";
+  if (!Object.keys(panier).length && !demande && !ordonnance) return e.textContent = "Votre commande est vide.";
+  memoire("bm_repere_" + slug, $("repere").value); memoire("bm_tel_livraison_" + slug, $("telLivraison").value);
+  const r = await rpc("bel_commander", { p_slug: slug, p_jeton: jeton(), p_zone: z.nom, p_repere: $("repere").value.trim(), p_tel_livraison: $("telLivraison").value,
+    p_lignes: Object.entries(panier).map(([code, qte]) => ({ code, qte })), p_demande: demande || null, p_ordonnance: ordonnance,
+    p_creneau: z.type !== "region" ? creneauChoisi : null, p_mode: $("mode").value });
+  if (r.erreur) {
+    e.textContent = message(r);
+    if (r.erreur === "connexion") { jeton(null); return montrer("ecranAccueil"); }
+    if (r.erreur.startsWith("creneau") || r.erreur === "stock") { await charger(); dessinerCreneaux(); }
+    return;
+  }
+  commande = r; panier = {}; demande = ""; ordonnance = null; creneauChoisi = null;
+  $("apercuOrdo").classList.add("cache"); $("fichierOrdo").value = ""; $("noteOrdo").value = "";
+  memoire("bm_suivi_" + slug, r.suivi);
+  history.replaceState(null, "", "?b=" + encodeURIComponent(slug) + "&suivi=" + r.suivi);
+  if (r.statut === "A_PAYER") ouvrirPayer(r.numero, r.total, r.mode, r.payer_au, r.suivi);
+  else await suivi(r.suivi);
+}
+
+// ---------- E. payer ----------
+function ouvrirPayer(numero, total, mode, payerAu, s) {
+  commande = { suivi: s };
+  $("pNumero").textContent = "N°" + numero; $("pMontant").textContent = f(total); $("pMode").textContent = MODES[mode] || mode;
+  $("pNumeroMarchand").textContent = payerAu || "—"; $("payeur").value = moi ? moi.tel : ""; $("ref").value = ""; $("ePayer").textContent = "";
+  montrer("ecranPayer");
+}
+async function jaiPaye() {
+  const e = $("ePayer"); e.textContent = "";
+  if ($("ref").value.trim().length < 4) return e.textContent = "Écrivez la référence (ID) reçue par SMS après le paiement.";
+  const r = await rpc("bel_declarer", { p_suivi: commande.suivi, p_ref: $("ref").value.trim(), p_payeur: $("payeur").value });
+  if (r.erreur) return e.textContent = message(r);
+  await suivi(commande.suivi);
+}
+
+// ---------- F. suivi ----------
+async function suivi(s) {
+  suiviActuel = s;
+  const r = await rpc("bel_suivi", { p_suivi: s });
+  if (r.erreur) return erreurGenerale(message(r));
+  $("titre").textContent = r.boutique; $("sNumero").textContent = "N°" + r.numero;
+  $("sQuand").textContent = r.zone_type === "retrait" ? "À retirer à " + r.zone + (r.adresse_retrait ? " (" + r.adresse_retrait + ")" : "") + (r.creneau_debut ? " : " + quand(r.creneau_debut, r.creneau_fin) : "")
+                          : r.zone_type === "region" ? "Livraison à " + r.zone + (r.date_prevue ? ", prévue vers le " + datePrevue(r.date_prevue) : "")
+                          : r.creneau_debut ? "Livraison : " + quand(r.creneau_debut, r.creneau_fin) + " — " + r.zone : "";
+  if (r.tel_livraison) $("sQuand").textContent += r.zone_type === "retrait" ? " · la boutique vous joindra au " + r.tel_livraison : " · le livreur appellera le " + r.tel_livraison;
+  const ul = $("sEtapes"); ul.replaceChildren();
+  const avecChiffrage = r.etapes.some(x => /Prix envoyés|liste écrite|ordonnance/.test(x.action)) || r.statut === "A_CHIFFRER" || r.statut === "A_CONFIRMER";
+  const etapes = ETAPES.filter(x => (avecChiffrage || !["A_CHIFFRER", "A_CONFIRMER"].includes(x[0])) && (x[0] !== "RETOUR" || r.statut === "RETOUR")
+                                 && (r.mode !== "credit" || !["A_PAYER", "PAIEMENT_DECLARE"].includes(x[0])));
+  const pos = etapes.findIndex(x => x[0] === r.statut);
+  etapes.forEach((x, i) => {
+    const li = el("li", { textContent: x[0] === "PAYEE" && r.mode === "credit" ? "Acceptée à crédit (client fidèle)" : x[0] === "LIVREE" && r.signe ? (r.zone_type === "retrait" ? "Retirée — signée ✔" : "Livrée — reçue et signée ✔")
+                                      : x[0] === "EN_LIVRAISON" && r.zone_type === "retrait" ? "Prête — venez la chercher" : x[0] === "LIVREE" && r.zone_type === "retrait" ? "Retirée" : x[1] });
+    if (pos >= 0 && i <= pos) li.className = i === pos ? "fait actuel" : "fait";
+    ul.append(li);
+  });
+  const dernier = r.etapes.length ? r.etapes[r.etapes.length - 1] : null;
+  if (dernier && pos >= 0) ul.children[pos].append(el("small", { textContent: new Date(dernier.t).toLocaleString("fr-FR", { timeZone: TZ, day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }) }));
+  $("sMotif").textContent = r.statut === "ANNULEE" ? "Commande annulée" + (r.motif ? " : " + r.motif : "") + "."
+                            + (r.rembourser > 0 ? (r.rembourse ? " La boutique vous a rendu votre argent." : " Annulation acceptée : la boutique va vous rendre " + f(r.rembourser) + " (moins les frais de transfert de l'opérateur).") : "")
+                            + " Contactez la boutique : " + (r.telephone || "")
+                          : r.annulation_demandee ? "Demande d'annulation envoyée : la boutique vous répond."
+                          : r.statut === "EXPIREE" ? "Commande expirée (pas payée dans les 2 heures)." : "";
+  $("sConfirmer").classList.toggle("cache", r.statut !== "A_CONFIRMER");
+  $("sNote").classList.toggle("cache", !(r.statut === "A_CONFIRMER" && r.motif)); $("sNote").textContent = "Note de la boutique : " + (r.motif || "");
+  $("sSigner").classList.toggle("cache", r.statut !== "EN_LIVRAISON");
+  // annuler : seul dans les 24 heures avant la livraison ; livrée : la RENDRE dans les 24 heures (rapporter sous 48 h) ; après : une demande
+  const ageH = (Date.now() - new Date(r.cree_le).getTime()) / 3600000;
+  const livreeH = r.livree_le ? (Date.now() - new Date(r.livree_le).getTime()) / 3600000 : 99;
+  const livree = r.statut === "LIVREE";
+  const seul = livree ? livreeH < 24 : ageH < 24;
+  const peut = !["ANNULEE", "EXPIREE", "RETOUR"].includes(r.statut) && !r.annulation_demandee;
+  $("sAnnuler").classList.toggle("cache", !peut);
+  if (peut) {
+    const argent = r.a_rendre_si_annule > 0 ? " La boutique vous rendra " + f(r.a_rendre_si_annule) + " sur le numéro qui a payé (moins les frais de transfert de l'opérateur)." : "";
+    $("btAnnulerCmd").textContent = livree ? (seul ? "Rendre ma commande" : "Demander à rendre ma commande") : (seul ? "Annuler ma commande" : "Demander l'annulation");
+    $("sAnnulerInfo").textContent = (livree
+        ? (seul ? "Vous pouvez rendre votre commande encore " + Math.max(1, Math.ceil(24 - livreeH)) + " heure(s). Vous aurez 48 heures pour rapporter la marchandise ; une fois reçue, "
+                + (r.mode === "credit" ? "votre dette est annulée." : "on vous rend votre argent.")
+                : "Plus de 24 heures après la livraison : c'est une demande, la boutique l'accepte ou la refuse.")
+        : (seul ? "Vous pouvez annuler vous-même encore " + Math.max(1, Math.ceil(24 - ageH)) + " heure(s)."
+                : "Plus de 24 heures après la commande : c'est une demande, la boutique l'accepte ou la refuse.")) + argent;
+  }
+  if (r.statut === "RETOUR") $("sMotif").textContent = "Retour accepté : rapportez la marchandise avant le "
+      + new Date(r.retour_avant).toLocaleString("fr-FR", { timeZone: TZ, weekday: "long", day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" })
+      + (r.zone_type === "retrait" ? " à " + r.zone : " à la boutique") + "." + (r.mode === "credit" ? " Votre dette sera alors annulée." : " On vous rendra alors " + f(r.rembourser) + " (moins les frais de transfert).");
+  if (r.statut === "EN_LIVRAISON") { if (!$("sNom").value) $("sNom").value = r.client || ""; preparerSignature(); }
+  const d = $("sDetail"); d.replaceChildren();
+  const ligne = (a, b, cls) => d.append(el("div", { className: "ligne" + (cls ? " " + cls : "") }, el("span", { textContent: a }), el("span", { textContent: b })));
+  for (const l of r.lignes) ligne(l.qte + " × " + l.nom, f(l.qte * l.prix));
+  if (r.demande && r.statut === "A_CHIFFRER") ligne("Votre liste / message : « " + r.demande + " »", "prix à venir");
+  if (r.statut !== "A_CHIFFRER") { ligne("Transport", r.transport ? f(r.transport) : "gratuit"); ligne("Total", f(r.total), "total"); }
+  else ligne("Transport", r.transport ? f(r.transport) : "gratuit");
+  if (r.statut === "A_PAYER") d.append(el("button", { className: "bouton", textContent: "Payer maintenant", style: "margin-top:12px",
+                                                      onclick: () => ouvrirPayer(r.numero, r.total, r.mode, r.payer_au, s) }));
+  montrer("ecranSuivi");
+  if (!minuteur && !["LIVREE", "ANNULEE", "EXPIREE"].includes(r.statut) && r.statut !== "EN_LIVRAISON")
+    minuteur = setInterval(() => suivi(s).catch(() => {}), 30000);
+}
+async function annulerCommande() {
+  const e = $("eAnnuler"); e.textContent = "";
+  if (!confirm($("btAnnulerCmd").textContent + " ?")) return;
+  const r = await rpc("bel_annuler_client", { p_suivi: suiviActuel, p_motif: $("sMotifAnnul").value.trim() });
+  if (r.erreur) return e.textContent = message(r);
+  await suivi(suiviActuel);
+}
+async function confirmer(ok) {
+  if (!ok && !confirm("Annuler cette commande ?")) return;
+  const r = await rpc("bel_confirmer", { p_suivi: suiviActuel, p_ok: ok });
+  if (r.erreur) return alert(message(r));
+  const s = await rpc("bel_suivi", { p_suivi: suiviActuel });
+  if (ok && s.statut === "A_PAYER") ouvrirPayer(s.numero, s.total, s.mode, s.payer_au, suiviActuel); else await suivi(suiviActuel);
+}
+
+// Signature avec le doigt
+let traits = 0, ecoute = false;
+function preparerSignature(effacer) {
+  const c = $("signature"), r = c.getBoundingClientRect(), k = window.devicePixelRatio || 1;
+  if (!effacer && c.width === Math.round(r.width * k) && traits > 0) return;
+  c.width = Math.round(r.width * k); c.height = Math.round(r.height * k);
+  const g = c.getContext("2d"); g.setTransform(k, 0, 0, k, 0, 0); g.lineWidth = 2.6; g.lineCap = "round"; g.lineJoin = "round"; g.strokeStyle = "#111";
+  g.fillStyle = "#fff"; g.fillRect(0, 0, r.width, r.height); traits = 0;
+  if (ecoute) return;
+  ecoute = true;
+  let dessine = false, n = 0;
+  const pos = e => { const b = c.getBoundingClientRect(); return [e.clientX - b.left, e.clientY - b.top]; };
+  c.addEventListener("pointerdown", e => { dessine = true; n = 0; try { c.setPointerCapture(e.pointerId); } catch (x) {} const g = c.getContext("2d"); g.beginPath(); g.moveTo(...pos(e)); });
+  c.addEventListener("pointermove", e => { if (!dessine) return; const g = c.getContext("2d"); g.lineTo(...pos(e)); g.stroke(); n++; });
+  const fin = () => { if (dessine && n > 3) traits++; dessine = false; };
+  c.addEventListener("pointerup", fin); c.addEventListener("pointercancel", fin);
+}
+function effacerSignature() { preparerSignature(true); }
+async function signer() {
+  const e = $("eSigner"); e.textContent = "";
+  if (traits < 1) return e.textContent = "Signez avec le doigt dans le cadre.";
+  if ($("sNom").value.trim().length < 2) return e.textContent = "Écrivez le nom de la personne qui reçoit.";
+  const c = $("signature"), out = el("canvas", { width: 600, height: Math.round(600 * c.height / c.width) });
+  const g = out.getContext("2d"); g.fillStyle = "#fff"; g.fillRect(0, 0, out.width, out.height); g.drawImage(c, 0, 0, out.width, out.height);
+  const r = await rpc("bel_signer", { p_suivi: suiviActuel, p_nom: $("sNom").value.trim(), p_signature: out.toDataURL("image/png") });
+  if (r.erreur) return e.textContent = message(r);
+  await suivi(suiviActuel);
+}
+
+async function charger() {
+  const r = await rpc("bel_catalogue", { p_slug: slug });
+  if (r.erreur) { erreurGenerale(message(r)); return false; }
+  cat = r; $("titre").textContent = r.boutique.nom; document.title = "Commander — " + r.boutique.nom;
+  const sante = r.boutique.type !== "boutique";
+  $("oOrdo").classList.toggle("cache", !sante);
+  if (sante) $("soustitre").textContent = (r.boutique.type === "hopital" ? "Pharmacie de l'hôpital" : "Pharmacie") + " · commandez, envoyez votre ordonnance";
+  for (const c of Object.keys(panier)) { const p = cat.produits.find(x => x.code === c); if (!p) delete panier[c]; else if (panier[c] > p.stock) panier[c] = p.stock; }
+  remplirZones($("iZone"), $("iZone").value);
+  dessinerProduits(); majBarre();
+  return true;
+}
+
+// ---------- branchements ----------
+$("oInscr").onclick = () => ongletAccueil(true);
+$("oConn").onclick = () => ongletAccueil(false);
+$("btInscr").onclick = () => occupe($("btInscr"), () => inscrire().catch(x => $("eInscr").textContent = x.message));
+$("btConn").onclick = () => occupe($("btConn"), () => connecter().catch(x => $("eConn").textContent = x.message));
+$("btOubli").onclick = () => pinOublie().catch(x => $("eConn").textContent = x.message);
+$("btNouveauPin").onclick = () => occupe($("btNouveauPin"), () => nouveauPin().catch(x => $("eConn").textContent = x.message));
+$("btVerif").onclick = () => occupe($("btVerif"), () => verifier($("vCode").value.trim()).catch(x => $("eVerif").textContent = x.message));
+$("btRenvoyer").onclick = () => verifier("").catch(x => $("eVerif").textContent = x.message);
+$("btPlusTard").onclick = () => montrer("ecranProduits");
+$("btCompte").onclick = () => chargerMoi().then(m => m ? ouvrirCompte() : montrer("ecranAccueil")).catch(x => erreurGenerale(x.message));
+$("btVerifierNum").onclick = () => { $("vTel").textContent = moi.tel; $("vCode").value = ""; montrer("ecranVerif"); verifier("").catch(x => $("eVerif").textContent = x.message); };
+$("btEnregistrer").onclick = async () => {
+  const r = await rpc("bel_moi", { p_slug: slug, p_jeton: jeton(), p_adresse: $("mAdresse").value, p_zone: $("mZone").value || null });
+  $("eCompte").textContent = r.erreur ? message(r) : "Adresse enregistrée ✔"; if (!r.erreur) moi = r;
+};
+$("btRetourBoutique").onclick = () => montrer("ecranProduits");
+$("sRetourBoutique").onclick = () => { history.replaceState(null, "", "?b=" + encodeURIComponent(slug)); (cat ? Promise.resolve(true) : charger()).then(() => montrer(jeton() ? "ecranProduits" : "ecranAccueil")); };
+$("btDeconnexion").onclick = () => { jeton(null); moi = null; montrer("ecranAccueil"); };
+for (const b of $("modes").children) b.onclick = () => choisirMode(b.dataset.m);
+$("recherche").oninput = dessinerProduits;
+$("btTrouver").onclick = trouverPrix;
+$("fichierOrdo").onchange = async () => {
+  $("eOrdo").textContent = "";
+  const fi = $("fichierOrdo").files[0]; if (!fi) return;
+  try { ordonnance = await lireImage(fi); $("apercuOrdo").src = ordonnance; $("apercuOrdo").classList.remove("cache"); majBarre(); }
+  catch (x) { $("eOrdo").textContent = x.message; }
+};
+$("btOrdoSuite").onclick = () => {
+  if (!ordonnance) return $("eOrdo").textContent = "Prenez d'abord la photo de l'ordonnance.";
+  const n = $("noteOrdo").value.trim(); if (n && !demande.includes(n)) demande = [demande, n].filter(Boolean).join(", ");
+  majBarre(); ouvrirCommande();
+};
+$("commander").onclick = ouvrirCommande;
+$("retour").onclick = () => montrer("ecranProduits");
+$("zone").onchange = () => { creneauChoisi = null; dessinerRecap(); dessinerCreneaux(); };
+$("valider").onclick = () => occupe($("valider"), () => valider().catch(x => $("eCommande").textContent = x.message));
+$("jaiPaye").onclick = () => occupe($("jaiPaye"), () => jaiPaye().catch(x => $("ePayer").textContent = x.message));
+$("pVoirSuivi").onclick = () => suivi(commande.suivi).catch(x => erreurGenerale(x.message));
+$("actualiser").onclick = () => suivi(suiviActuel).catch(x => erreurGenerale(x.message));
+$("btAccepter").onclick = () => confirmer(true).catch(x => alert(x.message));
+$("btRefuser").onclick = () => confirmer(false).catch(x => alert(x.message));
+$("btEffacer").onclick = effacerSignature;
+$("btAnnulerCmd").onclick = () => occupe($("btAnnulerCmd"), () => annulerCommande().catch(x => $("eAnnuler").textContent = x.message));
+$("oLivrer").onclick = () => choisirRetrait(false);
+$("oRetrait").onclick = () => choisirRetrait(true);
+$("lieu").onchange = () => { creneauChoisi = null; majLieu(); };
+$("btSigner").onclick = () => occupe($("btSigner"), () => signer().catch(x => $("eSigner").textContent = x.message));
+
+(async () => {
+  try {
+    if (!slug) return erreurGenerale("Lien incomplet : demandez le lien ou le code QR à la boutique.");
+    if (params.get("suivi")) return await suivi(params.get("suivi"));     // le livreur ou le client ouvre le lien de suivi : pas besoin de compte
+    if (!await charger()) return;
+    await chargerMoi();
+    const ancienne = memoire("bm_suivi_" + slug);
+    if (ancienne) { $("lienDerniere").replaceChildren(el("a", { href: "?b=" + encodeURIComponent(slug) + "&suivi=" + encodeURIComponent(ancienne), textContent: "Suivre ma dernière commande" })); $("lienDerniere").classList.remove("cache"); }
+    montrer(moi ? "ecranProduits" : "ecranAccueil");
+  } catch (x) { erreurGenerale(x.message); }
+})();
+</script>
+</body>
+</html>

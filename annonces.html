@@ -1,0 +1,332 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Annonces — je vends, je cherche, je propose</title>
+<style>
+  :root { --vert:#0F6E56; --vert2:#E1F5EE; --texte:#1d1d1b; --gris:#6b6b66; --bord:#e3e2dc; --fond:#f7f6f2; --rouge:#A32D2D; --rouge2:#FCEBEB; --ambre:#854F0B; --ambre2:#FAEEDA; --bleu:#185FA5; --bleu2:#E6F1FB; }
+  * { box-sizing:border-box; }
+  body { margin:0; font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; color:var(--texte); background:var(--fond); font-size:16px; }
+  header { background:var(--vert); color:#fff; padding:12px 16px 10px; position:sticky; top:0; z-index:5; }
+  header h1 { margin:0; font-size:19px; font-weight:600; }
+  header p { margin:2px 0 0; font-size:13px; opacity:.9; }
+  nav { display:flex; gap:6px; margin-top:10px; }
+  nav button { flex:1; background:rgba(255,255,255,.16); color:#fff; border:0; border-radius:18px; padding:8px 6px; font:inherit; font-size:14px; }
+  nav button.on { background:#fff; color:var(--vert); font-weight:600; }
+  main { max-width:720px; margin:0 auto; padding:12px 12px 60px; }
+  h2 { margin:0 0 8px; font-size:18px; }
+  h3 { margin:14px 0 6px; font-size:14px; color:var(--gris); font-weight:600; text-transform:uppercase; letter-spacing:.03em; }
+  .carte { background:#fff; border:1px solid var(--bord); border-radius:12px; padding:14px; margin-bottom:12px; }
+  input, select, textarea { width:100%; font:inherit; padding:11px 12px; border:1px solid var(--bord); border-radius:10px; background:#fff; color:inherit; }
+  label.c { display:block; font-size:14px; color:var(--gris); margin:12px 0 4px; }
+  .bouton { display:block; width:100%; padding:14px; border:0; border-radius:12px; background:var(--vert); color:#fff; font:inherit; font-weight:600; font-size:17px; margin-top:14px; text-align:center; text-decoration:none; }
+  .bouton.second { background:#fff; color:var(--vert); border:1px solid var(--vert); }
+  .petit { display:inline-block; padding:8px 14px; border-radius:10px; border:1px solid var(--vert); background:#fff; color:var(--vert); font:inherit; font-size:15px; margin:8px 6px 0 0; text-decoration:none; }
+  .petit.plein { background:var(--vert); color:#fff; }
+  .msg { padding:10px 12px; border-radius:10px; margin-top:10px; font-size:15px; }
+  .msg.err { background:var(--rouge2); color:var(--rouge); }
+  .msg.ok { background:var(--vert2); color:var(--vert); }
+  .chips { display:flex; gap:6px; overflow-x:auto; margin-bottom:8px; }
+  .chips button { flex:none; padding:8px 14px; border-radius:18px; border:1px solid var(--bord); background:#fff; font:inherit; font-size:14px; }
+  .chips button.on { background:var(--vert); color:#fff; border-color:var(--vert); }
+  .grille { display:grid; grid-template-columns:repeat(auto-fill, minmax(160px, 1fr)); gap:10px; }
+  .annonce { background:#fff; border:1px solid var(--bord); border-radius:12px; overflow:hidden; cursor:pointer; }
+  .annonce .img { width:100%; aspect-ratio:4/3; object-fit:cover; background:var(--fond); display:flex; align-items:center; justify-content:center; color:var(--gris); font-size:34px; }
+  .annonce img { width:100%; aspect-ratio:4/3; object-fit:cover; display:block; }
+  .annonce .txt { padding:8px 10px 10px; }
+  .annonce .txt b { display:block; font-size:15px; font-weight:500; line-height:1.25; }
+  .annonce .prix { color:var(--vert); font-weight:600; margin-top:3px; }
+  .annonce .lieu { font-size:12px; color:var(--gris); margin-top:2px; }
+  .tag { display:inline-block; font-size:11px; padding:2px 8px; border-radius:10px; margin-bottom:4px; }
+  .tag.VENDS { background:var(--vert2); color:var(--vert); } .tag.CHERCHE { background:var(--bleu2); color:var(--bleu); } .tag.PROPOSE { background:var(--ambre2); color:var(--ambre); }
+  .photos { display:flex; gap:8px; overflow-x:auto; scroll-snap-type:x mandatory; margin:0 -14px 10px; padding:0 14px; }
+  .photos img { height:240px; max-width:92%; border-radius:10px; scroll-snap-align:start; object-fit:cover; }
+  .miniatures { display:flex; gap:6px; flex-wrap:wrap; margin-top:8px; }
+  .miniatures img { width:72px; height:72px; object-fit:cover; border-radius:8px; }
+  .grand { font-size:26px; font-weight:600; color:var(--vert); }
+  .discussion { max-height:280px; overflow-y:auto; display:flex; flex-direction:column; gap:6px; margin:8px 0; }
+  .bulle { max-width:82%; padding:8px 12px; border-radius:14px; font-size:15px; }
+  .bulle small { display:block; font-size:11px; opacity:.75; }
+  .bulle.moi { align-self:flex-end; background:var(--vert); color:#fff; }
+  .bulle.lui { align-self:flex-start; background:var(--fond); border:1px solid var(--bord); }
+  .bulle.agence { align-self:center; background:var(--ambre2); color:var(--ambre); font-weight:600; }
+  .ecrire { display:flex; gap:6px; }
+  .ecrire input { flex:1; } .ecrire input.prix { flex:0 0 110px; }
+  .ecrire button { flex:none; padding:0 14px; border-radius:10px; border:0; background:var(--vert); color:#fff; font:inherit; }
+  .ligne { display:flex; gap:10px; align-items:center; padding:8px 0; border-bottom:1px solid var(--bord); }
+  .ligne:last-child { border-bottom:0; }
+  .ligne img { width:54px; height:54px; object-fit:cover; border-radius:8px; flex:none; }
+  .vide { color:var(--gris); }
+  .cache { display:none; }
+  .lien { background:none; border:0; color:var(--gris); text-decoration:underline; font:inherit; font-size:13px; padding:0; margin-top:12px; }
+</style>
+</head>
+<body>
+<header>
+  <h1 id="titre">Annonces</h1>
+  <p>Je vends · je cherche · je propose — animaux, bouchers, ouvriers, matériaux…</p>
+  <nav><button id="tVoir" class="on">Annonces</button><button id="tPublier">Publier</button><button id="tMes">Mes discussions</button></nav>
+</header>
+<main>
+  <div class="carte cache" id="connexion">
+    <h2>Se connecter</h2>
+    <p class="vide">Pour publier ou discuter, il faut un compte (le même que pour commander).</p>
+    <label class="c" for="cTel">Votre téléphone</label><input id="cTel" inputmode="tel" autocomplete="tel">
+    <label class="c" for="cPin">Votre code secret</label><input id="cPin" type="password" autocomplete="current-password">
+    <button class="bouton" id="cEntrer">Se connecter</button>
+    <a class="bouton second" id="lienInscr">Pas de compte ? S'inscrire</a>
+    <div id="cMsg"></div>
+  </div>
+  <section id="vVoir">
+    <div class="chips" id="types"></div>
+    <div class="carte" style="padding:10px">
+      <select id="fCat"></select>
+      <input id="fTexte" placeholder="Chercher (ex. bélier, maçon, Kati…)" style="margin-top:8px">
+    </div>
+    <div id="liste" class="grille"></div>
+  </section>
+  <section id="vDetail" class="cache"></section>
+  <section id="vPublier" class="cache">
+    <div class="carte">
+      <h2>Publier une annonce</h2>
+      <div class="chips" id="pTypes"></div>
+      <label class="c" for="pCat">Catégorie</label><select id="pCat"></select>
+      <label class="c" for="pTitre">Titre</label><input id="pTitre" placeholder="ex. Beau bélier pour la Tabaski">
+      <label class="c" for="pDesc">Description</label><textarea id="pDesc" rows="4" placeholder="Âge, poids, race, état… ou le travail à faire"></textarea>
+      <label class="c" for="pPrix" id="lPrix">Prix demandé (F)</label><input id="pPrix" inputmode="numeric" placeholder="ex. 150000 (vide = à discuter)">
+      <label class="c" for="pLieu">Lieu</label><input id="pLieu" placeholder="ex. Kati, marché à bétail">
+      <label style="display:flex;gap:8px;align-items:center;margin-top:12px"><input type="checkbox" id="pLiv" style="width:auto"> Je peux livrer</label>
+      <label class="c" for="pPhotos">Photos (jusqu'à 4)</label><input id="pPhotos" type="file" accept="image/*" multiple>
+      <div class="miniatures" id="pMini"></div>
+      <button class="bouton" id="pEnvoyer">Publier</button>
+      <div id="pMsg"></div>
+    </div>
+  </section>
+  <section id="vMes" class="cache"></section>
+</main>
+<script>
+const SERVEUR = "https://rykyammsstbgztffmcju.supabase.co";
+const CLE_ANON = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InJ5a3lhbW1zc3RiZ3p0ZmZtY2p1Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTg0ODI4NDUsImV4cCI6MjExNDA1ODg0NX0.6cC_VOgwbg4Hj0GZQtjbS9X8x7NQwa8GuX2AI6XvrUw";
+
+const $ = id => document.getElementById(id);
+const params = new URLSearchParams(location.search);
+const essai = params.get("serveur") && /^http:\/\/(127\.0\.0\.1|localhost)(:\d+)?$/.test(params.get("serveur"));
+const serveur = essai ? params.get("serveur") : SERVEUR;
+const cle = essai ? (params.get("cle") || CLE_ANON) : CLE_ANON;
+const slug = params.get("b");
+const TZ = "Africa/Bamako";
+const TYPES = { VENDS: "Je vends", CHERCHE: "Je cherche", PROPOSE: "Je propose" };
+const CATS = ["Animaux (moutons, chèvres, bœufs…)", "Volaille", "Boucherie", "Travaux & ouvriers", "Matériaux de construction", "Alimentation & céréales", "Véhicules & pièces",
+              "Maison & meubles", "Téléphones & électronique", "Habits & tissus", "Services", "Autre"];
+let typeFiltre = "", typePub = "VENDS", photos = [], apresConnexion = null, minuteur = null;
+function memoire(k, v) { try { if (v === undefined) return localStorage.getItem(k); if (v === null) localStorage.removeItem(k); else localStorage.setItem(k, v); } catch (e) { return null; } }
+const jeton = v => memoire("bm_jeton_" + slug, v);
+function el(tag, props, ...enfants) { const e = document.createElement(tag); Object.assign(e, props || {}); for (const x of enfants) if (x != null) e.append(x); return e; }
+const ajoute = (p, ...xs) => xs.forEach(x => { if (x != null) p.append(x); });
+async function rpc(fn, corps) {
+  const r = await fetch(serveur.replace(/\/+$/, "") + "/rest/v1/rpc/" + fn, { method: "POST",
+    headers: { "apikey": cle, "Authorization": "Bearer " + cle, "Content-Type": "application/json" }, body: JSON.stringify(corps) });
+  if (!r.ok) throw new Error("Le serveur ne répond pas. Vérifiez votre connexion internet.");
+  return r.json();
+}
+const ERREURS = { connexion: "Connectez-vous d'abord.", champs: "Écrivez le titre, la catégorie et le lieu.", photos: "Photo refusée (4 au plus, en JPEG).", prix: "Prix invalide.",
+  trop: "Trop d'annonces : retirez-en une d'abord.", liste_noire: "Votre compte est bloqué : appelez l'agence.", inconnue: "Cette annonce n'existe plus.", vide: "Écrivez un message ou un prix.",
+  interesse: "Choisissez la personne.", accord: "Écrivez le prix d'accord.", inconnu: "Numéro ou code incorrect.", pin: "Numéro ou code incorrect.", bloque: "Trop d'essais : attendez une heure." };
+const erreur = r => ERREURS[r.erreur] || ("Erreur : " + r.erreur);
+const f = n => new Intl.NumberFormat("fr-FR").format(n).replace(/\u202f|\u00a0/g, " ") + " F";
+const quand = s => { const d = new Date(s), j = Math.floor((Date.now() - d) / 86400000);
+  return j < 1 ? "aujourd'hui " + d.toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit", timeZone: TZ }).replace(":", "h") : j === 1 ? "hier" : "il y a " + j + " jours"; };
+const intl = t => "223" + (t || "").replace(/[^0-9]/g, "").slice(-8);
+
+function vue(n) {
+  for (const [b, v] of [["tVoir", "vVoir"], ["tPublier", "vPublier"], ["tMes", "vMes"]]) { $(b).classList.toggle("on", v === n || (n === "vDetail" && b === "tVoir")); $(v).classList.toggle("cache", v !== n); }
+  $("vDetail").classList.toggle("cache", n !== "vDetail"); clearTimeout(minuteur); window.scrollTo(0, 0);
+}
+function exigerConnexion(suite) {
+  if (jeton()) return true;
+  apresConnexion = suite; $("connexion").classList.remove("cache"); $("connexion").scrollIntoView({ behavior: "smooth" }); return false;
+}
+$("cEntrer").onclick = async () => {
+  const r = await rpc("bel_connexion", { p_slug: slug, p_tel: $("cTel").value, p_pin: $("cPin").value });
+  if (r.erreur) return $("cMsg").replaceChildren(el("div", { className: "msg err", textContent: erreur(r) }));
+  jeton(r.jeton); $("cPin").value = ""; $("connexion").classList.add("cache");
+  if (apresConnexion) { const s = apresConnexion; apresConnexion = null; s(); }
+};
+$("lienInscr").href = "commande.html?b=" + encodeURIComponent(slug || "") + (essai ? "&serveur=" + encodeURIComponent(serveur) + "&cle=" + encodeURIComponent(cle) : "");
+
+// ------------------------------------------------------------------ liste
+function chips(zone, actuel, avecTout, choisir) {
+  zone.replaceChildren();
+  if (avecTout) zone.append(el("button", { className: actuel === "" ? "on" : "", textContent: "Tout", onclick: () => choisir("") }));
+  for (const k in TYPES) zone.append(el("button", { className: actuel === k ? "on" : "", textContent: TYPES[k], onclick: () => choisir(k) }));
+}
+let attente = null;
+async function charger() {
+  chips($("types"), typeFiltre, true, t => { typeFiltre = t; charger(); });
+  try {
+    const r = await rpc("bel_annonces_liste", { p_slug: slug, p_type: typeFiltre, p_categorie: $("fCat").value, p_texte: $("fTexte").value.trim() });
+    if (!r.boutique) { $("liste").replaceChildren(el("div", { className: "carte msg err", textContent: "Cette agence n'existe pas (vérifiez le lien)." })); return; }
+    $("titre").textContent = r.boutique + " — annonces";
+    const z = $("liste"); z.replaceChildren();
+    if (!r.annonces.length) z.append(el("div", { className: "vide", textContent: "Aucune annonce. Soyez le premier : « Publier »." }));
+    for (const a of r.annonces) z.append(el("div", { className: "annonce", onclick: () => detail(a.id) },
+      a.photo ? el("img", { src: a.photo, alt: a.titre, loading: "lazy" }) : el("div", { className: "img", textContent: a.type === "CHERCHE" ? "🔎" : a.type === "PROPOSE" ? "🛠" : "🐑" }),
+      el("div", { className: "txt" }, el("span", { className: "tag " + a.type, textContent: TYPES[a.type] }), el("b", { textContent: a.titre }),
+        a.prix != null ? el("div", { className: "prix", textContent: f(a.prix) }) : el("div", { className: "prix", textContent: "à discuter" }),
+        el("div", { className: "lieu", textContent: a.lieu + " · " + quand(a.cree) + (a.livraison ? " · livraison" : "") }))));
+  } catch (e) { $("liste").replaceChildren(el("div", { className: "carte msg err", textContent: e.message })); }
+}
+$("fCat").onchange = charger;
+$("fTexte").oninput = () => { clearTimeout(attente); attente = setTimeout(charger, 400); };
+
+// ------------------------------------------------------------------ détail
+function bulles(zone, messages, moi) {
+  zone.replaceChildren();
+  for (const m of messages || []) zone.append(el("div", { className: "bulle " + (m.de === "AGENCE" ? "agence" : m.de === moi ? "moi" : "lui") },
+    m.texte || "", m.prix != null && m.de !== "AGENCE" ? el("div", {}, el("b", { textContent: "Prix proposé : " + f(m.prix) })) : null,
+    el("small", { textContent: new Date(m.cree).toLocaleString("fr-FR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit", timeZone: TZ }) })));
+  zone.scrollTop = zone.scrollHeight;
+}
+function zoneEcrire(envoyer) {
+  const t = el("input", { placeholder: "Votre message…" }), p = el("input", { className: "prix", placeholder: "prix (F)", inputmode: "numeric" });
+  const go = async () => { const prix = p.value.replace(/[^0-9]/g, ""); if (!t.value.trim() && !prix) return; await envoyer(t.value.trim(), prix ? parseInt(prix, 10) : null); t.value = ""; p.value = ""; };
+  t.addEventListener("keydown", e => { if (e.key === "Enter") go(); });
+  return el("div", { className: "ecrire" }, t, p, el("button", { textContent: "Envoyer", onclick: go }));
+}
+async function detail(id) {
+  vue("vDetail");
+  const z = $("vDetail"); z.replaceChildren(el("div", { className: "carte vide", textContent: "Chargement…" }));
+  const a = await rpc("bel_annonce_detail", { p_slug: slug, p_id: id, p_jeton: jeton() });
+  if (a.erreur) { z.replaceChildren(el("div", { className: "carte msg err", textContent: erreur(a) })); return; }
+  const c = el("div", { className: "carte" });
+  ajoute(c, el("button", { className: "petit", textContent: "← Retour", onclick: () => { vue("vVoir"); charger(); } }));
+  if ((a.photos || []).length) { const ph = el("div", { className: "photos", style: "margin-top:10px" }); for (const p of a.photos) ph.append(el("img", { src: p, alt: a.titre })); c.append(ph); }
+  ajoute(c, el("span", { className: "tag " + a.type, textContent: TYPES[a.type] + " · " + a.categorie }), el("h2", { textContent: a.titre }),
+    el("div", { className: "grand", textContent: a.prix != null ? f(a.prix) : "Prix à discuter" }),
+    el("div", { className: "vide", textContent: a.lieu + " · " + quand(a.cree) + " · " + a.vues + " vue(s)" + (a.livraison ? " · peut livrer" : "") }),
+    a.statut === "VENDUE" ? el("div", { className: "msg ok", textContent: "Déjà vendu / conclu." }) : null,
+    a.description ? el("p", { textContent: a.description, style: "white-space:pre-wrap" }) : null,
+    el("div", { className: "vide", textContent: "Publié par " + a.auteur }));
+  if (a.tel) ajoute(c, el("a", { className: "petit plein", href: "tel:+" + intl(a.tel), textContent: "Appeler " + a.tel }),
+    el("a", { className: "petit", href: "https://wa.me/" + intl(a.tel) + "?text=" + encodeURIComponent("Bonjour, je vous contacte pour votre annonce « " + a.titre + " »."), target: "_blank", rel: "noopener", textContent: "WhatsApp" }));
+  z.replaceChildren(c);
+  if (a.a_moi) {
+    const g = el("div", { className: "carte" }, el("h2", { textContent: "C'est votre annonce" }));
+    for (const [st, lib] of [["VENDUE", a.type === "VENDS" ? "Marquer vendue" : "Marquer trouvé"], ["RETIREE", "Retirer"], ["ACTIVE", "Remettre / prolonger 30 jours"]])
+      g.append(el("button", { className: "petit", textContent: lib, onclick: async () => { const r = await rpc("bel_annonce_statut", { p_slug: slug, p_jeton: jeton(), p_id: a.id, p_statut: st }); if (r.erreur) alert(erreur(r)); detail(a.id); } }));
+    g.append(el("p", { className: "vide", textContent: "Les personnes intéressées vous écrivent : voyez « Mes discussions »." }));
+    z.append(g);
+  } else if (a.statut === "ACTIVE") {
+    const d = el("div", { className: "carte" }, el("h2", { textContent: a.type === "VENDS" ? "Discuter le prix" : "Écrire à " + a.auteur.split(" ")[0] }));
+    if (!jeton()) d.append(el("button", { className: "bouton", textContent: "Se connecter pour écrire", onclick: () => exigerConnexion(() => detail(a.id)) }));
+    else {
+      const disc = el("div", { className: "discussion" });
+      const r = await rpc("bel_annonce_discussions", { p_slug: slug, p_jeton: jeton() });
+      const s = (r.suivies || []).find(x => x.id === a.id);
+      bulles(disc, s ? s.messages : [], "INTERESSE");
+      if (s && s.accord) d.append(el("div", { className: "msg ok", textContent: "Accord : " + f(s.accord.prix) + " — " + (s.accord.mode === "LIVRAISON" ? "livraison" : "à aller chercher") }));
+      d.append(disc, zoneEcrire(async (t, p) => { const x = await rpc("bel_annonce_ecrire", { p_slug: slug, p_jeton: jeton(), p_id: a.id, p_interesse: null, p_texte: t, p_prix: p }); if (x.erreur) alert(erreur(x)); detail(a.id); }));
+      if (!s) d.append(el("p", { className: "vide", textContent: "Écrivez un message et, si vous voulez, le prix que vous proposez." }));
+    }
+    z.append(d);
+  }
+  z.append(el("button", { className: "lien", textContent: "Signaler cette annonce (arnaque, contenu interdit)", onclick: async () => {
+    const m = prompt("Pourquoi ?"); if (m === null) return; await rpc("bel_annonce_signaler", { p_slug: slug, p_id: a.id, p_motif: m }); alert("Merci, l'agence va vérifier."); } }));
+}
+
+// ------------------------------------------------------------------ publier
+function choisirTypePub(t) { typePub = t; chips($("pTypes"), typePub, false, choisirTypePub);
+  $("lPrix").textContent = t === "CHERCHE" ? "Budget (F, facultatif)" : t === "PROPOSE" ? "Prix du service (F, facultatif)" : "Prix demandé (F)";
+  $("pDesc").placeholder = t === "CHERCHE" ? "Ce que vous cherchez, quand, où (ex. un boucher pour égorger 2 moutons samedi)" : t === "PROPOSE" ? "Votre service, vos prix, vos jours" : "Âge, poids, race, état…"; }
+choisirTypePub("VENDS");
+/** Réduit chaque photo à 900 px (JPEG) pour qu'elle passe vite, même avec une petite connexion. */
+function reduire(fichier) {
+  return new Promise((ok, ko) => {
+    const lecteur = new FileReader();
+    lecteur.onload = () => { const img = new Image(); img.onload = () => {
+      const k = Math.min(1, 900 / Math.max(img.width, img.height)), cv = document.createElement("canvas");
+      cv.width = Math.round(img.width * k); cv.height = Math.round(img.height * k); cv.getContext("2d").drawImage(img, 0, 0, cv.width, cv.height);
+      let q = 0.75, d = cv.toDataURL("image/jpeg", q); while (d.length > 280000 && q > 0.3) { q -= 0.1; d = cv.toDataURL("image/jpeg", q); } ok(d);
+    }; img.onerror = ko; img.src = lecteur.result; };
+    lecteur.onerror = ko; lecteur.readAsDataURL(fichier);
+  });
+}
+$("pPhotos").onchange = async () => {
+  for (const fch of [...$("pPhotos").files]) { if (photos.length >= 4) break; try { photos.push(await reduire(fch)); } catch (e) { } }
+  $("pPhotos").value = ""; mini();
+};
+function mini() { $("pMini").replaceChildren(...photos.map((p, i) => el("img", { src: p, title: "Toucher pour enlever", onclick: () => { photos.splice(i, 1); mini(); } }))); }
+$("pEnvoyer").onclick = async () => {
+  if (!exigerConnexion(() => $("pEnvoyer").click())) return;
+  $("pEnvoyer").disabled = true;
+  try {
+    const prix = $("pPrix").value.replace(/[^0-9]/g, "");
+    const r = await rpc("bel_annonce_publier", { p_slug: slug, p_jeton: jeton(), p_type: typePub, p_categorie: $("pCat").value, p_titre: $("pTitre").value, p_description: $("pDesc").value,
+      p_prix: prix ? parseInt(prix, 10) : null, p_lieu: $("pLieu").value, p_livraison: $("pLiv").checked, p_photos: photos });
+    if (r.erreur) { if (r.erreur === "connexion") { jeton(null); exigerConnexion(() => $("pEnvoyer").click()); } $("pMsg").replaceChildren(el("div", { className: "msg err", textContent: erreur(r) })); return; }
+    photos = []; mini(); for (const x of ["pTitre", "pDesc", "pPrix"]) $(x).value = "";
+    $("pMsg").replaceChildren(el("div", { className: "msg ok", textContent: "Annonce publiée ! Elle reste 30 jours." }));
+    setTimeout(() => detail(r.id), 800);
+  } catch (e) { $("pMsg").replaceChildren(el("div", { className: "msg err", textContent: e.message })); }
+  finally { $("pEnvoyer").disabled = false; }
+};
+
+// ------------------------------------------------------------------ mes discussions
+async function mesDiscussions() {
+  vue("vMes");
+  const z = $("vMes");
+  if (!exigerConnexion(mesDiscussions)) { z.replaceChildren(); return; }
+  const r = await rpc("bel_annonce_discussions", { p_slug: slug, p_jeton: jeton() });
+  if (r.erreur) { jeton(null); exigerConnexion(mesDiscussions); return; }
+  z.replaceChildren();
+  const ca = el("div", { className: "carte" }, el("h2", { textContent: "Mes annonces" }));
+  if (!(r.mes_annonces || []).length) ca.append(el("p", { className: "vide", textContent: "Vous n'avez pas encore publié." }));
+  for (const a of r.mes_annonces || []) {
+    ca.append(el("div", { className: "ligne", style: "cursor:pointer", onclick: () => detail(a.id) }, a.photo ? el("img", { src: a.photo }) : null,
+      el("div", { style: "flex:1" }, el("b", { textContent: a.titre }), el("div", { className: "vide", textContent: (a.prix != null ? f(a.prix) + " · " : "") + a.vues + " vue(s) · " + a.discussions.length + " personne(s) · " + ({ ACTIVE: "en ligne", VENDUE: "vendue", RETIREE: "retirée", EXPIREE: "expirée", MASQUEE: "masquée par l'agence" })[a.statut] }))));
+    for (const d of a.discussions) {
+      const bloc = el("div", { className: "carte", style: "margin:8px 0 12px;background:var(--fond)" },
+        el("b", { textContent: d.nom }), " — ", el("a", { href: "tel:+" + intl(d.tel), textContent: d.tel }));
+      if (d.accord) bloc.append(el("div", { className: "msg ok", textContent: "Accord : " + f(d.accord.prix) + " — " + (d.accord.mode === "LIVRAISON" ? "livraison" : "à venir chercher") }));
+      const disc = el("div", { className: "discussion" }); bulles(disc, d.messages, "AUTEUR"); bloc.append(disc);
+      bloc.append(zoneEcrire(async (t, p) => { const x = await rpc("bel_annonce_ecrire", { p_slug: slug, p_jeton: jeton(), p_id: a.id, p_interesse: d.interesse, p_texte: t, p_prix: p }); if (x.erreur) alert(erreur(x)); mesDiscussions(); }));
+      const dernierPrix = [...(d.messages || [])].reverse().find(m => m.prix != null);
+      bloc.append(el("button", { className: "petit plein", textContent: "Conclure avec " + d.nom.split(" ")[0], onclick: async () => {
+        const p = prompt("Prix d'accord (F) :", dernierPrix ? dernierPrix.prix : (a.prix || "")); if (p === null) return;
+        const liv = confirm("Livraison ? (OK = je livre / le transport l'apporte, Annuler = il vient chercher)");
+        const x = await rpc("bel_annonce_conclure", { p_slug: slug, p_jeton: jeton(), p_id: a.id, p_interesse: d.interesse, p_prix: parseInt(String(p).replace(/[^0-9]/g, ""), 10), p_mode: liv ? "LIVRAISON" : "RETRAIT" });
+        if (x.erreur) alert(erreur(x)); mesDiscussions(); } }));
+      ca.append(bloc);
+    }
+  }
+  z.append(ca);
+  const cs = el("div", { className: "carte" }, el("h2", { textContent: "Annonces où j'ai écrit" }));
+  if (!(r.suivies || []).length) cs.append(el("p", { className: "vide", textContent: "Rien pour le moment." }));
+  for (const a of r.suivies || []) {
+    const bloc = el("div", { className: "carte", style: "margin:8px 0 12px;background:var(--fond)" });
+    ajoute(bloc, el("div", { className: "ligne", style: "cursor:pointer", onclick: () => detail(a.id) }, a.photo ? el("img", { src: a.photo }) : null,
+      el("div", {}, el("b", { textContent: a.titre }), el("div", { className: "vide", textContent: a.auteur + (a.prix != null ? " · " + f(a.prix) : "") }))));
+    if (a.accord) {
+      bloc.append(el("div", { className: "msg ok", textContent: "Accord : " + f(a.accord.prix) + " — " + (a.accord.mode === "LIVRAISON" ? "livraison" : "à aller chercher") }));
+      if (a.accord.mode === "LIVRAISON") bloc.append(el("a", { className: "petit", href: "courses.html?b=" + encodeURIComponent(slug) + (essai ? "&serveur=" + encodeURIComponent(serveur) + "&cle=" + encodeURIComponent(cle) : ""),
+        textContent: "Demander un transport (camion, tricycle)" }));
+    }
+    const disc = el("div", { className: "discussion" }); bulles(disc, a.messages, "INTERESSE"); bloc.append(disc);
+    bloc.append(zoneEcrire(async (t, p) => { const x = await rpc("bel_annonce_ecrire", { p_slug: slug, p_jeton: jeton(), p_id: a.id, p_interesse: null, p_texte: t, p_prix: p }); if (x.erreur) alert(erreur(x)); mesDiscussions(); }));
+    cs.append(bloc);
+  }
+  z.append(cs);
+  minuteur = setTimeout(mesDiscussions, 30000);
+}
+
+$("tVoir").onclick = () => { vue("vVoir"); charger(); };
+$("tPublier").onclick = () => { vue("vPublier"); exigerConnexion(() => vue("vPublier")); };
+$("tMes").onclick = mesDiscussions;
+$("fCat").replaceChildren(el("option", { value: "", textContent: "Toutes les catégories" }), ...CATS.map(c => el("option", { value: c, textContent: c })));
+$("pCat").replaceChildren(...CATS.map(c => el("option", { value: c, textContent: c })));
+if (!slug) $("liste").replaceChildren(el("div", { className: "carte msg err", textContent: "Lien incomplet : demandez le bon lien à l'agence." }));
+else if (params.get("a")) detail(+params.get("a")); else charger();
+</script>
+</body>
+</html>
