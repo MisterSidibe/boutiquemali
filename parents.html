@@ -207,5 +207,34 @@ function afficher(maj) {
 }
 if (!slug) $("msg").replaceChildren(el("div", { className: "msg err", textContent: "Lien incomplet : demandez le bon lien à l'école." }));
 </script>
+<script>
+// Code secret : bouton « Afficher / Cacher » sous chaque case, et (pour un NOUVEAU code) la liste des règles en direct.
+const REGLES_PIN = [
+  [p => p.length >= 8 && p.length <= 14, "8 à 14 caractères"],
+  [p => /[A-Z]/.test(p), "au moins 1 MAJUSCULE (A-Z)"],
+  [p => /[a-z]/.test(p), "au moins 1 minuscule (a-z)"],
+  [p => /[0-9]/.test(p), "au moins 1 chiffre (0-9)"],
+  [p => /[^A-Za-z0-9\s]/.test(p), "au moins 1 caractère spécial (! ? @ # $ % & * - _ .)"],
+  [p => p.length > 0 && !/\s/.test(p), "pas d'espace"]];
+function pinValide(p) { return REGLES_PIN.every(r => r[0](p || "")); }
+(function () {
+  const st = document.createElement("style");
+  st.textContent = ".oeil{background:none;border:0;color:#1565c0;font-size:14px;padding:6px 0;cursor:pointer;display:block}"
+    + ".regles{list-style:none;margin:2px 0 6px;padding:0;font-size:13px;line-height:1.6}.regles .ok{color:#2e7d32}.regles .non{color:#b71c1c}";
+  document.head.appendChild(st);
+  document.querySelectorAll('input[type="password"]').forEach(inp => {
+    const b = document.createElement("button");
+    b.type = "button"; b.className = "oeil"; b.textContent = "👁 Afficher le code"; b.setAttribute("aria-controls", inp.id || "");
+    b.onclick = () => { const voir = inp.type === "password"; inp.type = voir ? "text" : "password"; b.textContent = voir ? "🙈 Cacher le code" : "👁 Afficher le code"; inp.focus(); };
+    inp.insertAdjacentElement("afterend", b);
+    if (inp.autocomplete === "new-password") {
+      const ul = document.createElement("ul"); ul.className = "regles"; ul.setAttribute("aria-live", "polite");
+      const maj = () => ul.replaceChildren(...REGLES_PIN.map(([t, l]) => { const li = document.createElement("li"); const ok = t(inp.value); li.className = ok ? "ok" : "non"; li.textContent = (ok ? "✓ " : "✗ ") + l; return li; }));
+      inp.addEventListener("input", () => { maj(); const c = inp.closest(".carte"); if (c) c.querySelectorAll(".erreur").forEach(e => e.textContent = ""); }); maj();
+      b.insertAdjacentElement("afterend", ul);
+    }
+  });
+})();
+</script>
 </body>
 </html>

@@ -89,8 +89,8 @@
       <label class="c" for="iTel">Téléphone</label><input id="iTel" type="tel" inputmode="tel" autocomplete="tel" placeholder="76 12 34 56" maxlength="20">
       <label class="c" for="iZone">Quartier ou ville</label><select id="iZone"></select>
       <label class="c" for="iAdresse">Adresse (rue, porte, repère)</label><input id="iAdresse" autocomplete="street-address" maxlength="200">
-      <label class="c" for="iPin">Choisissez un code secret (8 à 14 chiffres ou lettres)</label><input id="iPin" type="password" maxlength="14" autocomplete="new-password" autocapitalize="off">
-      <p class="petit">Ce code sert à retrouver votre compte sur un autre téléphone. Pas votre numéro de téléphone, pas 12345678. Ne le donnez à personne.</p>
+      <label class="c" for="iPin">Choisissez un code secret (8 à 14 caractères : majuscule, minuscule, chiffre et caractère spécial)</label><input id="iPin" type="password" maxlength="14" autocomplete="new-password" autocapitalize="off">
+      <p class="petit">Exemple de forme : <b>Mata#2026</b> (ne prenez pas celui-ci !). Pas votre numéro de téléphone. Ce code sert à retrouver votre compte sur un autre téléphone : ne le donnez à personne.</p>
       <div class="erreur" id="eInscr" role="alert"></div>
       <button class="bouton" id="btInscr" style="margin-top:8px">Créer mon compte</button>
     </div>
@@ -103,7 +103,7 @@
       <div id="blocOubli" class="cache">
         <p class="petit">Un code vous est envoyé par SMS.</p>
         <label class="c" for="oCode">Code reçu par SMS</label><input id="oCode" inputmode="numeric" maxlength="6" autocomplete="one-time-code">
-        <label class="c" for="oPin">Nouveau code secret (8 à 14 chiffres ou lettres)</label><input id="oPin" type="password" maxlength="14" autocomplete="new-password" autocapitalize="off">
+        <label class="c" for="oPin">Nouveau code secret (majuscule, minuscule, chiffre et caractère spécial)</label><input id="oPin" type="password" maxlength="14" autocomplete="new-password" autocapitalize="off">
         <button class="bouton" id="btNouveauPin" style="margin-top:12px">Changer mon code secret</button>
       </div>
     </div>
@@ -248,6 +248,13 @@
       <div class="erreur" id="eCompte"></div>
       <button class="bouton second" id="btEnregistrer">Enregistrer l'adresse</button>
     </div>
+    <div class="carte">
+      <h2>Changer mon code secret</h2>
+      <label class="c" for="mAncien">Code actuel</label><input id="mAncien" type="password" maxlength="14" autocomplete="current-password" autocapitalize="off">
+      <label class="c" for="mNouveau">Nouveau code</label><input id="mNouveau" type="password" maxlength="14" autocomplete="new-password" autocapitalize="off">
+      <div class="erreur" id="eCode" role="alert"></div>
+      <button class="bouton second" id="btChangerCode">Changer mon code</button>
+    </div>
     <div class="carte"><h2>Mes commandes</h2><div id="mCommandes"></div></div>
     <button class="bouton second" id="btRetourBoutique">Retour à la boutique</button>
     <button class="bouton danger" id="btDeconnexion">Me déconnecter de ce téléphone</button>
@@ -297,7 +304,7 @@ async function rpc(fn, corps) {
   return r.json();
 }
 const ERREURS = { boutique: "Cette boutique n'existe pas (vérifiez le lien).", telephone: "Numéro de téléphone incorrect.", nom: "Écrivez votre nom.", prenom: "Écrivez votre prénom.",
-  adresse: "Écrivez votre adresse.", pin: "Code secret : 8 à 14 chiffres ou lettres, pas trop simple (pas 12345678, pas votre numéro de téléphone).", tel_livraison: "Écrivez le numéro à appeler à la livraison (8 chiffres).", deja_inscrit: "Ce numéro a déjà un compte : touchez « J'ai déjà un compte ».",
+  adresse: "Écrivez votre adresse.", pin: "Code secret trop faible : 8 à 14 caractères avec au moins 1 majuscule, 1 minuscule, 1 chiffre et 1 caractère spécial (! ? @ # …), sans espace et sans votre numéro de téléphone.", ancien_pin: "Code actuel incorrect.", meme_pin: "Le nouveau code doit être différent de l'ancien.", tel_livraison: "Écrivez le numéro à appeler à la livraison (8 chiffres).", deja_inscrit: "Ce numéro a déjà un compte : touchez « J'ai déjà un compte ».",
   inconnu: "Pas de compte avec ce numéro. Inscrivez-vous.", bloque: "Trop d'essais. Réessayez dans 1 heure, ou « J'ai oublié mon code secret ».",
   code: "Code incorrect ou expiré.", sms: "La boutique ne peut pas envoyer de SMS pour le moment. Appelez la boutique.", trop_de_codes: "Trop de codes demandés. Attendez une heure.",
   connexion: "Reconnectez-vous.", mode: "Ce mode de paiement n'est pas disponible.", zone: "Choisissez où livrer.", creneau: "Ce créneau n'est plus disponible (il faut commander au moins 1 heure avant).",
@@ -330,6 +337,7 @@ function ongletAccueil(inscr) { $("oInscr").classList.toggle("actif", inscr); $(
 async function inscrire() {
   const e = $("eInscr"); e.textContent = "";
   if (!$("iZone").value) return e.textContent = "Choisissez votre quartier ou votre ville.";
+  if (!pinValide($("iPin").value)) return e.textContent = ERREURS.pin;
   const r = await rpc("bel_inscrire", { p_slug: slug, p_nom: $("iNom").value, p_prenom: $("iPrenom").value, p_adresse: $("iAdresse").value,
                                         p_zone: $("iZone").value, p_tel: $("iTel").value, p_pin: $("iPin").value });
   if (r.erreur) return e.textContent = message(r);
@@ -353,6 +361,7 @@ async function pinOublie() {
 }
 async function nouveauPin() {
   const e = $("eConn"); e.textContent = "";
+  if (!pinValide($("oPin").value)) return $("eConn").textContent = ERREURS.pin;
   const r = await rpc("bel_nouveau_pin", { p_slug: slug, p_tel: $("cTel").value, p_code: $("oCode").value.trim(), p_pin: $("oPin").value });
   if (r.erreur) return e.textContent = message(r);
   jeton(r.jeton); await chargerMoi(); montrer("ecranProduits");
@@ -768,6 +777,16 @@ $("oConn").onclick = () => ongletAccueil(false);
 $("btInscr").onclick = () => occupe($("btInscr"), () => inscrire().catch(x => $("eInscr").textContent = x.message));
 $("btConn").onclick = () => occupe($("btConn"), () => connecter().catch(x => $("eConn").textContent = x.message));
 $("btOubli").onclick = () => pinOublie().catch(x => $("eConn").textContent = x.message);
+$("btChangerCode").onclick = async () => {
+  const e = $("eCode"); e.textContent = ""; e.style.color = "";
+  if (!pinValide($("mNouveau").value)) return e.textContent = ERREURS.pin;
+  try {
+    const r = await rpc("bel_changer_pin", { p_slug: slug, p_jeton: jeton(), p_ancien: $("mAncien").value, p_nouveau: $("mNouveau").value });
+    if (r.erreur) return e.textContent = r.erreur === "ancien_pin" ? "Code actuel incorrect (encore " + r.reste + " essai(s))." : message(r);
+    $("mAncien").value = ""; $("mNouveau").value = ""; $("mNouveau").dispatchEvent(new Event("input"));
+    e.style.color = "#2e7d32"; e.textContent = "✓ Code secret changé. Utilisez le nouveau code la prochaine fois.";
+  } catch (x) { e.textContent = x.message; }
+};
 $("btNouveauPin").onclick = () => occupe($("btNouveauPin"), () => nouveauPin().catch(x => $("eConn").textContent = x.message));
 $("btVerif").onclick = () => occupe($("btVerif"), () => verifier($("vCode").value.trim()).catch(x => $("eVerif").textContent = x.message));
 $("btRenvoyer").onclick = () => verifier("").catch(x => $("eVerif").textContent = x.message);
@@ -821,6 +840,35 @@ $("btSigner").onclick = () => occupe($("btSigner"), () => signer().catch(x => $(
     if (ancienne) { $("lienDerniere").replaceChildren(el("a", { href: "?b=" + encodeURIComponent(slug) + "&suivi=" + encodeURIComponent(ancienne), textContent: "Suivre ma dernière commande" })); $("lienDerniere").classList.remove("cache"); }
     montrer(moi ? "ecranProduits" : "ecranAccueil");
   } catch (x) { erreurGenerale(x.message); }
+})();
+</script>
+<script>
+// Code secret : bouton « Afficher / Cacher » sous chaque case, et (pour un NOUVEAU code) la liste des règles en direct.
+const REGLES_PIN = [
+  [p => p.length >= 8 && p.length <= 14, "8 à 14 caractères"],
+  [p => /[A-Z]/.test(p), "au moins 1 MAJUSCULE (A-Z)"],
+  [p => /[a-z]/.test(p), "au moins 1 minuscule (a-z)"],
+  [p => /[0-9]/.test(p), "au moins 1 chiffre (0-9)"],
+  [p => /[^A-Za-z0-9\s]/.test(p), "au moins 1 caractère spécial (! ? @ # $ % & * - _ .)"],
+  [p => p.length > 0 && !/\s/.test(p), "pas d'espace"]];
+function pinValide(p) { return REGLES_PIN.every(r => r[0](p || "")); }
+(function () {
+  const st = document.createElement("style");
+  st.textContent = ".oeil{background:none;border:0;color:#1565c0;font-size:14px;padding:6px 0;cursor:pointer;display:block}"
+    + ".regles{list-style:none;margin:2px 0 6px;padding:0;font-size:13px;line-height:1.6}.regles .ok{color:#2e7d32}.regles .non{color:#b71c1c}";
+  document.head.appendChild(st);
+  document.querySelectorAll('input[type="password"]').forEach(inp => {
+    const b = document.createElement("button");
+    b.type = "button"; b.className = "oeil"; b.textContent = "👁 Afficher le code"; b.setAttribute("aria-controls", inp.id || "");
+    b.onclick = () => { const voir = inp.type === "password"; inp.type = voir ? "text" : "password"; b.textContent = voir ? "🙈 Cacher le code" : "👁 Afficher le code"; inp.focus(); };
+    inp.insertAdjacentElement("afterend", b);
+    if (inp.autocomplete === "new-password") {
+      const ul = document.createElement("ul"); ul.className = "regles"; ul.setAttribute("aria-live", "polite");
+      const maj = () => ul.replaceChildren(...REGLES_PIN.map(([t, l]) => { const li = document.createElement("li"); const ok = t(inp.value); li.className = ok ? "ok" : "non"; li.textContent = (ok ? "✓ " : "✗ ") + l; return li; }));
+      inp.addEventListener("input", () => { maj(); const c = inp.closest(".carte"); if (c) c.querySelectorAll(".erreur").forEach(e => e.textContent = ""); }); maj();
+      b.insertAdjacentElement("afterend", ul);
+    }
+  });
 })();
 </script>
 </body>
