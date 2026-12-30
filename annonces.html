@@ -2,6 +2,9 @@
 <html lang="fr">
 <head>
 <meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://cdnjs.cloudflare.com; style-src 'self' 'unsafe-inline' https://cdnjs.cloudflare.com; img-src 'self' data: blob: https://*.tile.openstreetmap.org https://tile.openstreetmap.org https://cdnjs.cloudflare.com; connect-src https://*.supabase.co http://127.0.0.1:* http://localhost:*; base-uri 'none'; form-action 'none'; object-src 'none'">
+<meta name="referrer" content="no-referrer">
+<script>if (window.top !== window.self) { try { window.top.location = window.self.location.href; } catch (e) { document.documentElement.style.display = "none"; } }</script>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Annonces — je vends, je cherche, je propose</title>
 <style>
@@ -232,7 +235,10 @@ async function detail(id) {
     z.append(d);
   }
   z.append(el("button", { className: "lien", textContent: "Signaler cette annonce (arnaque, contenu interdit)", onclick: async () => {
-    const m = prompt("Pourquoi ?"); if (m === null) return; await rpc("bel_annonce_signaler", { p_slug: slug, p_id: a.id, p_motif: m }); alert("Merci, l'agence va vérifier."); } }));
+    const signaler = async () => { const m = prompt("Pourquoi ?"); if (m === null) return;
+      const r = await rpc("bel_annonce_signaler", { p_slug: slug, p_jeton: jeton(), p_id: a.id, p_motif: m });
+      alert(r.erreur ? erreur(r) : "Merci, l'agence va vérifier."); };
+    if (exigerConnexion(signaler)) signaler(); } }));
 }
 
 // ------------------------------------------------------------------ publier
