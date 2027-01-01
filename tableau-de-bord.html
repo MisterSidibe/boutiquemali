@@ -1,0 +1,591 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="#1b64be">
+<script src="langues.js"></script>
+<title>Mes boutiques — en direct</title>
+<style>
+  :root {
+    color-scheme: light;
+    --fond: #f3f4f6; --carte: #ffffff; --bord: #e3e5e8;
+    --texte: #191919; --texte-2: #666666; --grille: #e9e9e9;
+    --serie: #257de0; --serie-claire: #cce3fd;
+    --m-especes: #008a17; --m-orange: #f47230; --m-wave: #00b894; --m-moov: #6a4ce2; --m-credit: #ee7fac;
+    --bon: #008a17; --alerte-fond: #fdecec; --alerte: #b42318; --nouveau: #fff6d6;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      color-scheme: dark;
+      --fond: #101112; --carte: #191919; --bord: #2c2d2f;
+      --texte: #efefef; --texte-2: #9c9c9c; --grille: #2a2a2a;
+      --serie: #338ced; --serie-claire: #1757ac;
+      --m-especes: #0aac23; --m-orange: #e76624; --m-wave: #00a888; --m-moov: #9887ef; --m-credit: #e24d8b;
+      --bon: #0aac23; --alerte-fond: #3a1717; --alerte: #ff8a80; --nouveau: #3a3212;
+    }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 15px/1.4 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+         background: var(--fond); color: var(--texte); padding-bottom: 40px; }
+  header { position: sticky; top: 0; z-index: 5; background: var(--carte); border-bottom: 1px solid var(--bord);
+           padding: calc(env(safe-area-inset-top) + 10px) 14px 10px; }
+  .ligne { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+  h1 { font-size: 18px; margin: 0; flex: 1; }
+  select, input, button { font: inherit; color: var(--texte); background: var(--carte);
+           border: 1px solid var(--bord); border-radius: 8px; padding: 7px 10px; }
+  button { cursor: pointer; }
+  button.principal { background: var(--serie); color: #fff; border-color: var(--serie); font-weight: 600; }
+  .direct { font-size: 13px; color: var(--texte-2); display: flex; align-items: center; gap: 6px; }
+  .point { width: 9px; height: 9px; border-radius: 50%; background: var(--texte-2); }
+  .point.ok { background: var(--bon); animation: pouls 2s infinite; }
+  .point.ko { background: var(--alerte); }
+  @keyframes pouls { 50% { opacity: .35; } }
+  main { max-width: 1100px; margin: 0 auto; padding: 12px; display: grid; gap: 12px;
+         grid-template-columns: repeat(auto-fit, minmax(330px, 1fr)); }
+  .carte { background: var(--carte); border: 1px solid var(--bord); border-radius: 14px; padding: 14px; min-width: 0; }
+  .carte h2 { font-size: 14px; font-weight: 600; margin: 0 0 10px; color: var(--texte-2);
+              text-transform: uppercase; letter-spacing: .03em; }
+  .large { grid-column: 1 / -1; }
+  .chiffres { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; }
+  .chiffre { background: var(--carte); border: 1px solid var(--bord); border-radius: 14px; padding: 12px 14px; }
+  .chiffre .titre { font-size: 13px; color: var(--texte-2); }
+  .chiffre .valeur { font-size: 26px; font-weight: 700; font-variant-numeric: tabular-nums; margin-top: 2px; }
+  .chiffre .sous { font-size: 12px; color: var(--texte-2); }
+  svg text { fill: var(--texte-2); font-size: 12px; font-variant-numeric: tabular-nums; }
+  .barre-h { display: grid; grid-template-columns: 110px 1fr auto; gap: 8px; align-items: center; margin: 7px 0; font-size: 14px; }
+  .barre-h .piste { height: 14px; background: transparent; }
+  .barre-h .rempli { height: 14px; border-radius: 0 4px 4px 0; min-width: 2px; }
+  .barre-h .val { font-variant-numeric: tabular-nums; font-weight: 600; text-align: right; }
+  .pastille { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 6px; vertical-align: -1px; }
+  table { width: 100%; border-collapse: collapse; font-size: 14px; }
+  th { text-align: left; color: var(--texte-2); font-weight: 600; font-size: 12px; padding: 4px 6px; border-bottom: 1px solid var(--bord); }
+  td { padding: 7px 6px; border-bottom: 1px solid var(--grille); font-variant-numeric: tabular-nums; }
+  td.n, th.n { text-align: right; white-space: nowrap; }
+  .val { white-space: nowrap; }
+  tr.alerte td { background: var(--alerte-fond); }
+  tr.alerte td:first-child { color: var(--alerte); font-weight: 600; }
+  .vente { border-bottom: 1px solid var(--grille); padding: 8px 2px; cursor: pointer; }
+  .vente.nouvelle { background: var(--nouveau); border-radius: 8px; transition: background 4s; }
+  .vente .haut { display: flex; justify-content: space-between; gap: 8px; }
+  .vente .total { font-weight: 700; font-variant-numeric: tabular-nums; }
+  .vente .info { font-size: 13px; color: var(--texte-2); }
+  .vente .detail { display: none; font-size: 13px; margin-top: 6px; }
+  .vente.ouverte .detail { display: block; }
+  .vide { color: var(--texte-2); font-size: 14px; padding: 8px 0; }
+  .defile { max-height: 420px; overflow: auto; }
+  #toast { position: fixed; left: 50%; bottom: 20px; transform: translateX(-50%) translateY(200px); opacity: 0; visibility: hidden;
+           background: var(--texte); color: var(--carte); padding: 12px 18px; border-radius: 12px; font-weight: 600;
+           transition: transform .3s, opacity .3s, visibility .3s; z-index: 20; max-width: 92vw; }
+  #toast.visible { transform: translateX(-50%) translateY(0); opacity: 1; visibility: visible; }
+  #infobulle { position: fixed; pointer-events: none; background: var(--texte); color: var(--carte);
+               font-size: 13px; padding: 6px 9px; border-radius: 8px; display: none; z-index: 30; white-space: nowrap; }
+  #connexion { max-width: 420px; margin: 40px auto; padding: 0 14px; }
+  #connexion .carte { display: grid; gap: 10px; }
+  #connexion label { font-size: 13px; color: var(--texte-2); display: grid; gap: 4px; }
+  #erreur { color: var(--alerte); font-size: 14px; min-height: 1em; }
+  .cache { display: none !important; }
+  .onglet-table { font-size: 13px; color: var(--serie); background: none; border: none; padding: 0; margin-left: 8px; }
+</style>
+</head>
+<body>
+
+<!-- ============ ÉCRAN DE CONNEXION ============ -->
+<section id="connexion" class="cache">
+  <div class="carte">
+    <h1>Mes boutiques — connexion</h1>
+    <div id="bloc-config">
+      <label>Adresse du projet Supabase (Project URL)
+        <input id="cfg-url" placeholder="https://xxxx.supabase.co" autocomplete="off"></label>
+      <label style="margin-top:8px">Clé publique (anon key)
+        <input id="cfg-cle" autocomplete="off"></label>
+    </div>
+    <label>Email <input id="email" type="email" autocomplete="username"></label>
+    <label>Mot de passe <input id="mdp" type="password" autocomplete="current-password"></label>
+    <button class="principal" id="btn-connexion">Se connecter</button>
+    <div id="erreur"></div>
+  </div>
+</section>
+
+<!-- ============ TABLEAU DE BORD ============ -->
+<div id="appli" class="cache">
+<header>
+  <div class="ligne">
+    <h1>Mes boutiques</h1>
+    <div class="direct"><span class="point" id="point"></span><span id="txt-direct">connexion…</span></div>
+  </div>
+  <div class="ligne" style="margin-top:8px">
+    <select id="choix-boutique" aria-label="Boutique"></select>
+    <input type="date" id="choix-jour" aria-label="Jour">
+    <button id="btn-aujourdhui">Aujourd'hui</button>
+    <button id="btn-notif" title="Recevoir une notification à chaque vente">🔔</button>
+    <button id="btn-sortir">Sortir</button>
+  </div>
+</header>
+
+<main>
+  <section class="large chiffres" aria-label="Chiffres du jour">
+    <div class="chiffre"><div class="titre">Chiffre d'affaires</div><div class="valeur" id="k-ca">—</div><div class="sous" id="k-ca-sous"></div></div>
+    <div class="chiffre"><div class="titre">Bénéfice</div><div class="valeur" id="k-benef">—</div><div class="sous" id="k-benef-sous"></div></div>
+    <div class="chiffre"><div class="titre">Tickets</div><div class="valeur" id="k-tickets">—</div><div class="sous" id="k-tickets-sous"></div></div>
+    <div class="chiffre"><div class="titre">Panier moyen</div><div class="valeur" id="k-panier">—</div><div class="sous" id="k-panier-sous"></div></div>
+  </section>
+
+  <section class="carte large">
+    <h2>Tickets par heure <button class="onglet-table" data-table="heures">voir en tableau</button></h2>
+    <div id="g-heures"></div>
+    <div id="t-heures" class="cache"></div>
+  </section>
+
+  <section class="carte">
+    <h2>Encaissé par paiement</h2>
+    <div id="g-modes"></div>
+  </section>
+
+  <section class="carte">
+    <h2>Par vendeur</h2>
+    <div id="t-vendeurs"></div>
+  </section>
+
+  <section class="carte" id="carte-boutiques">
+    <h2>Par boutique</h2>
+    <div id="t-boutiques"></div>
+  </section>
+
+  <section class="carte">
+    <h2>Chiffre d'affaires — 7 derniers jours <button class="onglet-table" data-table="jours">voir en tableau</button></h2>
+    <div id="g-jours"></div>
+    <div id="t-jours" class="cache"></div>
+  </section>
+
+  <section class="carte">
+    <h2>Produits vendus</h2>
+    <div id="t-produits" class="defile"></div>
+  </section>
+
+  <section class="carte">
+    <h2>Dernières ventes <span id="nb-ventes" style="text-transform:none"></span></h2>
+    <div id="l-ventes" class="defile"></div>
+  </section>
+
+  <section class="carte">
+    <h2>Stock <span id="nb-alertes" style="text-transform:none"></span></h2>
+    <input id="recherche-stock" placeholder="Chercher un produit…" style="width:100%;margin-bottom:8px">
+    <div id="t-stock" class="defile"></div>
+  </section>
+
+  <section class="carte">
+    <h2>Activité dans la boutique</h2>
+    <div id="l-activite" class="defile"></div>
+  </section>
+</main>
+</div>
+
+<div id="toast" role="status" aria-live="polite"></div>
+<div id="infobulle"></div>
+
+<script>
+"use strict";
+/*
+ * Tableau de bord du propriétaire — lit les données que les caisses envoient au serveur Supabase.
+ * Image : la caisse est un journaliste sur place, Supabase est la rédaction, et cette page est
+ * le journal qui se remet à jour tout seul toutes les 5 secondes.
+ */
+const RAFRAICHIR_MS = 5000;
+const MODES = {
+  ESPECES:      { nom: "Espèces",      couleur: "var(--m-especes)" },
+  ORANGE_MONEY: { nom: "Orange Money", couleur: "var(--m-orange)" },
+  WAVE:         { nom: "Wave",         couleur: "var(--m-wave)" },
+  MOOV_MONEY:   { nom: "Moov Money",   couleur: "var(--m-moov)" },
+  CREDIT:       { nom: "Crédit",       couleur: "var(--m-credit)" },
+};
+const $ = (id) => document.getElementById(id);
+const nf = new Intl.NumberFormat("fr-FR");
+const fcfa = (n) => nf.format(Math.round(n)) + " F";
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+
+// ---------- stockage local (petit coffre du téléphone) ----------
+const lire = (k, d = null) => { try { const v = localStorage.getItem(k); return v === null ? d : JSON.parse(v); } catch { return d; } };
+const ecrire = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} };
+
+// La config peut aussi venir de l'adresse : tableau-de-bord.html?url=...&cle=...
+const params = new URLSearchParams(location.search);
+let config = { url: params.get("url") || lire("bm_url", ""), cle: params.get("cle") || lire("bm_cle", "") };
+let session = lire("bm_session", null);   // { acces, renouv, expire }
+
+// ---------- API Supabase (REST) ----------
+async function auth(type, corps) {
+  const r = await fetch(`${config.url}/auth/v1/token?grant_type=${type}`, {
+    method: "POST", headers: { apikey: config.cle, "Content-Type": "application/json" }, body: JSON.stringify(corps) });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(j.error_description || j.msg || j.message || ("Erreur " + r.status));
+  session = { acces: j.access_token, renouv: j.refresh_token, expire: Date.now() + (j.expires_in || 3600) * 1000 };
+  ecrire("bm_session", session);
+}
+async function jeton() {
+  if (!session) throw new Error("non connecté");
+  if (Date.now() > session.expire - 60000) await auth("refresh_token", { refresh_token: session.renouv });
+  return session.acces;
+}
+async function lireTable(table, requete) {
+  const r = await fetch(`${config.url}/rest/v1/${table}?${requete}`, {
+    headers: { apikey: config.cle, Authorization: "Bearer " + await jeton() } });
+  if (r.status === 401) { session.expire = 0; throw new Error("session expirée"); }
+  if (!r.ok) throw new Error("Erreur " + r.status);
+  return r.json();
+}
+
+// ---------- heures locales de la boutique ----------
+function decalageMin(tz, date) {        // écart (minutes) entre le fuseau tz et UTC à cet instant
+  const p = Object.fromEntries(new Intl.DateTimeFormat("en-US", { timeZone: tz, hourCycle: "h23",
+    year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", second: "2-digit" })
+    .formatToParts(date).map((x) => [x.type, x.value]));
+  return (Date.UTC(+p.year, +p.month - 1, +p.day, +p.hour, +p.minute, +p.second) - date.getTime()) / 60000;
+}
+function debutJourUtc(ymd, tz) {        // minuit du jour ymd dans le fuseau tz, en Date UTC
+  const [a, m, j] = ymd.split("-").map(Number);
+  const approx = new Date(Date.UTC(a, m - 1, j));
+  return new Date(approx.getTime() - decalageMin(tz, approx) * 60000);
+}
+function ajouterJours(ymd, n) {
+  const [a, m, j] = ymd.split("-").map(Number);
+  return new Date(Date.UTC(a, m - 1, j + n)).toISOString().slice(0, 10);
+}
+const ymdLocal = (iso, tz) => new Intl.DateTimeFormat("en-CA", { timeZone: tz }).format(new Date(iso));
+const heureLocale = (iso, tz) => +new Intl.DateTimeFormat("en-US", { timeZone: tz, hour: "numeric", hourCycle: "h23" }).format(new Date(iso));
+const hmLocal = (iso, tz) => new Intl.DateTimeFormat("fr-FR", { timeZone: tz, hour: "2-digit", minute: "2-digit" }).format(new Date(iso));
+const aujourdhui = (tz) => new Intl.DateTimeFormat("en-CA", { timeZone: tz }).format(new Date());
+
+// ---------- état ----------
+let boutiques = [];
+let choix = lire("bm_choix", "toutes");
+let jour = null;                 // "AAAA-MM-JJ" ; null = aujourd'hui (suit minuit)
+let vuesVentes = null;           // ids déjà vus (pour détecter les nouvelles ventes)
+let derniereMaj = 0, enCours = false;
+
+const fuseau = () => (boutiques.find((b) => b.id === choix) || boutiques[0] || {}).fuseau || "Africa/Bamako";
+const nomBoutique = (id) => (boutiques.find((b) => b.id === id) || {}).nom || "?";
+const filtreBoutique = () => choix === "toutes" ? "" : `&boutique_id=eq.${encodeURIComponent(choix)}`;
+
+async function charger() {
+  if (enCours) return;
+  enCours = true;
+  try {
+    if (!boutiques.length || Date.now() % 60000 < RAFRAICHIR_MS) {
+      boutiques = await lireTable("boutiques", "select=id,nom,fuseau&order=nom.asc");
+      remplirChoixBoutique();
+    }
+    const tz = fuseau();
+    const j = jour || aujourdhui(tz);
+    $("choix-jour").value = j;
+    const debut7 = debutJourUtc(ajouterJours(j, -6), tz).toISOString();
+    const fin = debutJourUtc(ajouterJours(j, 1), tz).toISOString();
+    const f = filtreBoutique();
+    const [ventes, stock, evts] = await Promise.all([
+      lireTable("ventes", `select=*&date=gte.${encodeURIComponent(debut7)}&date=lt.${encodeURIComponent(fin)}${f}&order=date.desc&limit=5000`),
+      lireTable("stock", `select=*${f}&order=nom.asc`),
+      lireTable("evenements", `select=*${f}&order=date.desc&limit=60`),
+    ]);
+    afficher(ventes, stock, evts, j, tz);
+    derniereMaj = Date.now();
+    $("point").className = "point ok";
+  } catch (e) {
+    $("point").className = "point ko";
+    $("txt-direct").textContent = "hors ligne — nouvel essai…";
+    if (String(e.message).includes("non connecté")) montrerConnexion();
+  } finally { enCours = false; }
+}
+
+function remplirChoixBoutique() {
+  const s = $("choix-boutique");
+  const opts = [`<option value="toutes">Toutes les boutiques (${boutiques.length})</option>`]
+    .concat(boutiques.map((b) => `<option value="${esc(b.id)}">${esc(b.nom)}</option>`));
+  s.innerHTML = opts.join("");
+  if (choix !== "toutes" && !boutiques.some((b) => b.id === choix)) choix = "toutes";
+  s.value = choix;
+  $("carte-boutiques").classList.toggle("cache", !(choix === "toutes" && boutiques.length > 1));
+}
+
+// ---------- affichage ----------
+function afficher(ventes7, stock, evts, j, tz) {
+  const duJour = ventes7.filter((v) => ymdLocal(v.date, tz) === j);
+  const hier = ventes7.filter((v) => ymdLocal(v.date, tz) === ajouterJours(j, -1));
+  const somme = (l, c) => l.reduce((s, v) => s + Number(v[c] || 0), 0);
+
+  // Chiffres clés
+  const ca = somme(duJour, "total"), benef = somme(duJour, "benefice"), n = duJour.length;
+  const caH = somme(hier, "total"), nH = hier.length;
+  $("k-ca").textContent = fcfa(ca);
+  $("k-ca-sous").textContent = "hier : " + fcfa(caH);
+  $("k-benef").textContent = fcfa(benef);
+  $("k-benef-sous").textContent = ca ? "marge " + Math.round((benef / ca) * 100) + " %" : "";
+  $("k-tickets").textContent = nf.format(n);
+  $("k-tickets-sous").textContent = "hier : " + nf.format(nH);
+  $("k-panier").textContent = n ? fcfa(ca / n) : "—";
+  $("k-panier-sous").textContent = nH ? "hier : " + fcfa(caH / nH) : "";
+
+  // Tickets par heure (barres verticales, une seule série)
+  const parHeure = Array.from({ length: 24 }, () => ({ n: 0, ca: 0 }));
+  duJour.forEach((v) => { const h = heureLocale(v.date, tz); parHeure[h].n++; parHeure[h].ca += Number(v.total); });
+  const heures = parHeure.map((x, h) => ({ ...x, h })).filter((x) => x.h >= 6 && x.h <= 23);
+  $("g-heures").innerHTML = barresVerticales(heures.map((x) => ({
+    lib: x.h + "h", val: x.n, bulle: `${x.h}h–${x.h + 1}h : ${x.n} ticket${x.n > 1 ? "s" : ""} · ${fcfa(x.ca)}` })), 170,
+    (v) => Number.isInteger(v) ? v : "", $("g-heures").clientWidth);
+  $("t-heures").innerHTML = tableau(["Heure", "Tickets", "Montant"], heures.filter((x) => x.n)
+    .map((x) => [`${x.h}h–${x.h + 1}h`, x.n, fcfa(x.ca)]), [1, 2]);
+
+  // Par mode de paiement (barres horizontales, nom écrit sur chaque barre)
+  const parMode = {};
+  duJour.forEach((v) => { parMode[v.mode] = (parMode[v.mode] || 0) + Number(v.total); });
+  const maxMode = Math.max(1, ...Object.values(parMode));
+  const lignesModes = Object.keys(MODES).filter((m) => parMode[m]).map((m) =>
+    `<div class="barre-h"><div><span class="pastille" style="background:${MODES[m].couleur}"></span>${MODES[m].nom}</div>
+       <div class="piste"><div class="rempli" style="width:${(parMode[m] / maxMode) * 100}%;background:${MODES[m].couleur}"></div></div>
+       <div class="val">${fcfa(parMode[m])}</div></div>`);
+  $("g-modes").innerHTML = lignesModes.join("") || `<div class="vide">Aucune vente ce jour.</div>`;
+
+  // Par vendeur
+  const parVendeur = grouper(duJour, (v) => v.vendeur || "—");
+  $("t-vendeurs").innerHTML = tableau(["Vendeur", "Tickets", "Montant"],
+    Object.entries(parVendeur).sort((a, b) => b[1].ca - a[1].ca).map(([k, x]) => [esc(k), x.n, fcfa(x.ca)]), [1, 2]);
+
+  // Par boutique
+  const parBoutique = grouper(duJour, (v) => nomBoutique(v.boutique_id));
+  $("t-boutiques").innerHTML = tableau(["Boutique", "Tickets", "Montant", "Bénéfice"],
+    Object.entries(parBoutique).sort((a, b) => b[1].ca - a[1].ca).map(([k, x]) => [esc(k), x.n, fcfa(x.ca), fcfa(x.benef)]), [1, 2, 3]);
+
+  // 7 derniers jours
+  const jours = [];
+  for (let i = 6; i >= 0; i--) {
+    const d = ajouterJours(j, -i);
+    const l = ventes7.filter((v) => ymdLocal(v.date, tz) === d);
+    jours.push({ d, ca: somme(l, "total"), n: l.length });
+  }
+  const libJour = (d) => new Intl.DateTimeFormat("fr-FR", { weekday: "short", day: "numeric", timeZone: "UTC" }).format(new Date(d + "T12:00:00Z"));
+  $("g-jours").innerHTML = barresVerticales(jours.map((x) => ({ lib: libJour(x.d), val: x.ca,
+    bulle: `${libJour(x.d)} : ${fcfa(x.ca)} · ${x.n} tickets`, fort: x.d === j })), 170, (v) => abrege(v), $("g-jours").clientWidth);
+  $("t-jours").innerHTML = tableau(["Jour", "Tickets", "Montant"], jours.map((x) => [libJour(x.d), x.n, fcfa(x.ca)]), [1, 2]);
+
+  // Produits vendus
+  const prod = {};
+  duJour.forEach((v) => (v.lignes || []).forEach((l) => {
+    const p = prod[l.nom] || (prod[l.nom] = { q: 0, ca: 0 });
+    p.q += Number(l.quantite); p.ca += Number(l.quantite) * Number(l.prix_vente);
+  }));
+  $("t-produits").innerHTML = tableau(["Produit", "Qté", "Montant"],
+    Object.entries(prod).sort((a, b) => b[1].q - a[1].q).map(([k, x]) => [esc(k), x.q, fcfa(x.ca)]), [1, 2]);
+
+  // Dernières ventes (+ détection des nouvelles)
+  const nouvelles = vuesVentes ? duJour.filter((v) => !vuesVentes.has(v.id)) : [];
+  if (!vuesVentes || jour === null) vuesVentes = new Set(ventes7.map((v) => v.id));
+  else ventes7.forEach((v) => vuesVentes.add(v.id));
+  $("nb-ventes").textContent = n ? `(${n})` : "";
+  $("l-ventes").innerHTML = duJour.slice(0, 150).map((v) => `
+    <div class="vente ${nouvelles.some((x) => x.id === v.id) ? "nouvelle" : ""}" data-id="${esc(v.id)}">
+      <div class="haut"><span><b>${hmLocal(v.date, tz)}</b> · ${esc(MODES[v.mode]?.nom || v.mode)}</span><span class="total">${fcfa(v.total)}</span></div>
+      <div class="info">Ticket n°${esc(v.numero_local)}${v.poste && v.poste !== "Caisse 1" ? " (" + esc(v.poste) + ")" : ""} · ${esc(v.vendeur || "—")}${choix === "toutes" && boutiques.length > 1 ? " · " + esc(nomBoutique(v.boutique_id)) : ""}${v.client ? " · client : " + esc(v.client) : ""}</div>
+      <div class="detail">${(v.lignes || []).map((l) => `${esc(l.quantite)} × ${esc(l.nom)} — ${fcfa(l.quantite * l.prix_vente)}`).join("<br>")}</div>
+    </div>`).join("") || `<div class="vide">Aucune vente ce jour.</div>`;
+  if (nouvelles.length) annoncer(nouvelles, tz);
+
+  // Stock
+  afficherStock(stock);
+
+  // Alertes importantes (sécurité, annulations, paiements annulés…) : son + notification
+  const importants = evts.filter(estAlerte);
+  if (vuesEvts === null) vuesEvts = new Set(evts.map(cleEvt));
+  else {
+    const neufs = importants.filter((e) => !vuesEvts.has(cleEvt(e)));
+    evts.forEach((e) => vuesEvts.add(cleEvt(e)));
+    if (neufs.length) alerter(neufs);
+  }
+
+  // Activité
+  $("l-activite").innerHTML = evts.map((e) => `<div class="vente" style="cursor:default${estAlerte(e) ? ";border-left:4px solid #C62828;padding-left:8px" : ""}">
+      <div class="haut"><span>${estAlerte(e) ? "⚠ " : ""}${esc(e.action)}</span><span class="info">${hmLocal(e.date, tz)}</span></div>
+      <div class="info">${esc(e.utilisateur || "—")} · ${new Intl.DateTimeFormat("fr-FR", { day: "numeric", month: "short", timeZone: tz }).format(new Date(e.date))}${choix === "toutes" && boutiques.length > 1 ? " · " + esc(nomBoutique(e.boutique_id)) : ""}</div></div>`).join("")
+    || `<div class="vide">Rien pour le moment.</div>`;
+}
+
+let dernierStock = [];
+function afficherStock(stock) {
+  if (stock) dernierStock = stock;
+  const q = $("recherche-stock").value.trim().toLowerCase();
+  const l = dernierStock.filter((s) => !q || s.nom.toLowerCase().includes(q) || s.code.toLowerCase().includes(q))
+    .sort((a, b) => ((a.quantite <= a.seuil_alerte) === (b.quantite <= b.seuil_alerte) ? a.nom.localeCompare(b.nom) : (a.quantite <= a.seuil_alerte ? -1 : 1)));
+  const alertes = dernierStock.filter((s) => s.quantite <= s.seuil_alerte).length;
+  $("nb-alertes").innerHTML = alertes ? `<span style="color:var(--alerte)">⚠ ${alertes} à racheter</span>` : "";
+  const multi = choix === "toutes" && boutiques.length > 1;
+  $("t-stock").innerHTML = l.length ? `<table><thead><tr><th>Produit</th>${multi ? "<th>Boutique</th>" : ""}<th class="n">Reste</th><th class="n">Prix</th></tr></thead><tbody>` +
+    l.map((s) => `<tr class="${s.quantite <= s.seuil_alerte ? "alerte" : ""}"><td>${s.quantite <= s.seuil_alerte ? "⚠ " : ""}${esc(s.nom)}</td>${multi ? `<td>${esc(nomBoutique(s.boutique_id))}</td>` : ""}<td class="n">${nf.format(s.quantite)}</td><td class="n">${fcfa(s.prix_vente)}</td></tr>`).join("") +
+    "</tbody></table>" : `<div class="vide">Aucun produit.</div>`;
+}
+
+// ---------- petits outils d'affichage ----------
+function grouper(liste, cle) {
+  const r = {};
+  liste.forEach((v) => { const k = cle(v); const x = r[k] || (r[k] = { n: 0, ca: 0, benef: 0 });
+    x.n++; x.ca += Number(v.total); x.benef += Number(v.benefice); });
+  return r;
+}
+function tableau(entetes, lignes, colsNum) {
+  if (!lignes.length) return `<div class="vide">Aucune vente ce jour.</div>`;
+  const n = (i) => colsNum.includes(i) ? ' class="n"' : "";
+  return `<table><thead><tr>${entetes.map((e, i) => `<th${n(i)}>${e}</th>`).join("")}</tr></thead><tbody>` +
+    lignes.map((l) => `<tr>${l.map((c, i) => `<td${n(i)}>${c}</td>`).join("")}</tr>`).join("") + "</tbody></table>";
+}
+const abrege = (v) => v >= 1e6 ? (v / 1e6).toFixed(1).replace(".", ",") + " M" : v >= 1000 ? Math.round(v / 1000) + " k" : String(v);
+
+/** Barres verticales fines, bout arrondi, valeur au survol (ou au toucher). */
+function barresVerticales(points, hauteur, formatAxe, largeur) {
+  const W = Math.max(280, Math.round(largeur || 640)), H = hauteur, g = 48, b = 22, max = Math.max(1, ...points.map((p) => p.val));
+  const pas = niceMax(max), haut = pas.max;
+  const lw = (W - g) / points.length, bw = Math.min(26, lw * 0.6);
+  const y = (v) => H - b - (v / haut) * (H - b - 8);
+  let s = `<svg viewBox="0 0 ${W} ${H}" width="100%" role="img">`;
+  for (let i = 0; i <= pas.n; i++) {
+    const v = (haut / pas.n) * i, yy = y(v);
+    s += `<line x1="${g}" x2="${W}" y1="${yy}" y2="${yy}" stroke="var(--grille)" stroke-width="1"/>`;
+    s += `<text x="${g - 4}" y="${yy + 4}" text-anchor="end">${formatAxe(v)}</text>`;
+  }
+  const chaque = Math.ceil(points.length / Math.max(4, Math.floor(W / 48)));
+  points.forEach((p, i) => {
+    const x = g + i * lw + (lw - bw) / 2, yy = y(p.val), h = H - b - yy;
+    if (p.val > 0) s += `<path d="${barreArrondie(x, yy, bw, h, 4)}" fill="${p.fort === undefined || p.fort ? "var(--serie)" : "var(--serie-claire)"}"/>`;
+    s += `<rect x="${g + i * lw}" y="0" width="${lw}" height="${H - b}" fill="transparent" data-bulle="${esc(p.bulle)}"/>`;
+    if (i % chaque === 0) s += `<text x="${x + bw / 2}" y="${H - 6}" text-anchor="middle">${esc(p.lib)}</text>`;
+  });
+  return s + "</svg>";
+}
+function barreArrondie(x, y, w, h, r) {
+  r = Math.min(r, h, w / 2);
+  return `M${x},${y + h} V${y + r} Q${x},${y} ${x + r},${y} H${x + w - r} Q${x + w},${y} ${x + w},${y + r} V${y + h} Z`;
+}
+function niceMax(max) {
+  const p = Math.pow(10, Math.floor(Math.log10(max))), m = max / p;
+  const pasU = m <= 1 ? 0.25 : m <= 2 ? 0.5 : m <= 5 ? 1 : 2;
+  const pasV = pasU * p, n = Math.ceil(max / pasV);
+  return { max: Math.max(pasV * n, 1), n: Math.max(n, 1) };
+}
+
+// ---------- alertes : sécurité, ventes annulées, paiements annulés, étiquettes falsifiées ----------
+let vuesEvts = null;
+const cleEvt = (e) => (e.boutique_id || "") + "|" + (e.poste || "") + "|" + (e.id_local || e.date + e.action);
+function estAlerte(e) {
+  const a = String(e.action || "").toUpperCase();
+  return a.startsWith("ALERTE") || a.includes("PAIEMENT ANNULÉ") || a.includes("NON VALABLE") || a.includes("NON VÉRIFIÉ");
+}
+function alerter(neufs) {
+  const multi = boutiques.length > 1;
+  neufs.slice(0, 3).forEach((e) => {
+    const titre = "⚠ " + (multi ? nomBoutique(e.boutique_id) : "Mes boutiques");
+    const t = $("toast"); t.textContent = titre + " : " + e.action; t.classList.add("visible");
+    clearTimeout(annoncer.minut); annoncer.minut = setTimeout(() => t.classList.remove("visible"), 8000);
+    if ("Notification" in window && Notification.permission === "granted") {
+      try { new Notification(titre, { body: e.action, requireInteraction: true }); } catch {}
+    }
+  });
+  bip(); setTimeout(bip, 400); setTimeout(bip, 800);
+}
+
+// ---------- nouvelles ventes : son + message + notification ----------
+function annoncer(nouvelles, tz) {
+  const total = nouvelles.reduce((s, v) => s + Number(v.total), 0);
+  const v = nouvelles[0];
+  const texte = nouvelles.length === 1
+    ? `Nouvelle vente : ${fcfa(v.total)} · ${MODES[v.mode]?.nom || v.mode} · ${v.vendeur || ""}`
+    : `${nouvelles.length} nouvelles ventes : ${fcfa(total)}`;
+  const t = $("toast"); t.textContent = texte; t.classList.add("visible");
+  clearTimeout(annoncer.minut); annoncer.minut = setTimeout(() => t.classList.remove("visible"), 4500);
+  bip();
+  if ("Notification" in window && Notification.permission === "granted" && document.hidden) {
+    try { new Notification("Mes boutiques", { body: texte }); } catch {}
+  }
+}
+let audio;
+function bip() {
+  try {
+    audio = audio || new (window.AudioContext || window.webkitAudioContext)();
+    [880, 1320].forEach((f, i) => {
+      const o = audio.createOscillator(), g = audio.createGain();
+      o.frequency.value = f; g.gain.value = 0.08;
+      o.connect(g).connect(audio.destination);
+      o.start(audio.currentTime + i * 0.12); o.stop(audio.currentTime + i * 0.12 + 0.1);
+    });
+  } catch {}
+}
+
+// ---------- infobulle (survol ou toucher) ----------
+document.addEventListener("pointermove", (e) => montrerBulle(e));
+document.addEventListener("pointerdown", (e) => montrerBulle(e));
+window.addEventListener("scroll", () => { $("infobulle").style.display = "none"; }, { passive: true });
+document.addEventListener("pointerleave", () => { $("infobulle").style.display = "none"; });
+function montrerBulle(e) {
+  const b = $("infobulle"), t = e.target.closest && e.target.closest("[data-bulle]");
+  if (!t) { b.style.display = "none"; return; }
+  b.textContent = t.getAttribute("data-bulle");
+  b.style.display = "block";
+  const x = Math.min(e.clientX + 12, window.innerWidth - b.offsetWidth - 8);
+  b.style.left = Math.max(8, x) + "px"; b.style.top = (e.clientY - 40) + "px";
+}
+
+// ---------- connexion / navigation ----------
+function montrerConnexion() {
+  $("appli").classList.add("cache");
+  $("connexion").classList.remove("cache");
+  $("bloc-config").classList.toggle("cache", !!(config.url && config.cle));
+  $("cfg-url").value = config.url; $("cfg-cle").value = config.cle;
+}
+function montrerAppli() {
+  $("connexion").classList.add("cache");
+  $("appli").classList.remove("cache");
+  charger();
+}
+$("btn-connexion").onclick = async () => {
+  $("erreur").textContent = "";
+  if (!$("bloc-config").classList.contains("cache")) {
+    config = { url: $("cfg-url").value.trim().replace(/\/+$/, ""), cle: $("cfg-cle").value.trim() };
+  }
+  try {
+    await auth("password", { email: $("email").value.trim(), password: $("mdp").value });
+    ecrire("bm_url", config.url); ecrire("bm_cle", config.cle);
+    $("mdp").value = "";
+    montrerAppli();
+  } catch (e) { $("erreur").textContent = e.message === "Failed to fetch" ? "Pas de connexion ou adresse incorrecte." : e.message; }
+};
+$("mdp").addEventListener("keydown", (e) => { if (e.key === "Enter") $("btn-connexion").click(); });
+$("btn-sortir").onclick = () => { session = null; ecrire("bm_session", null); vuesVentes = null; montrerConnexion(); };
+$("choix-boutique").onchange = (e) => { choix = e.target.value; ecrire("bm_choix", choix); vuesVentes = null; remplirChoixBoutique(); charger(); };
+$("choix-jour").onchange = (e) => { jour = e.target.value || null; if (jour === aujourdhui(fuseau())) jour = null; vuesVentes = null; charger(); };
+$("btn-aujourdhui").onclick = () => { jour = null; vuesVentes = null; charger(); };
+$("recherche-stock").oninput = () => afficherStock();
+$("l-ventes").onclick = (e) => { const v = e.target.closest(".vente"); if (v) v.classList.toggle("ouverte"); };
+document.querySelectorAll(".onglet-table").forEach((b) => b.onclick = () => {
+  const t = $("t-" + b.dataset.table), g = $("g-" + b.dataset.table);
+  const montrerTable = t.classList.contains("cache");
+  t.classList.toggle("cache", !montrerTable); g.classList.toggle("cache", montrerTable);
+  b.textContent = montrerTable ? "voir en graphique" : "voir en tableau";
+});
+$("btn-notif").onclick = async () => {
+  bip();   // débloque le son sur téléphone (il faut un premier toucher)
+  if ("Notification" in window) {
+    const r = await Notification.requestPermission();
+    $("toast").textContent = r === "granted" ? "Notifications activées" : "Notifications refusées par le téléphone";
+  } else { $("toast").textContent = "Son activé"; }
+  $("toast").classList.add("visible"); setTimeout(() => $("toast").classList.remove("visible"), 2500);
+};
+
+setInterval(() => {
+  if (!derniereMaj) return;
+  const s = Math.round((Date.now() - derniereMaj) / 1000);
+  if ($("point").className.includes("ok")) $("txt-direct").textContent = "En direct · mis à jour il y a " + s + " s";
+}, 1000);
+setInterval(() => { if (!$("appli").classList.contains("cache")) charger(); }, RAFRAICHIR_MS);
+let minutRedim; window.addEventListener("resize", () => { clearTimeout(minutRedim); minutRedim = setTimeout(charger, 300); });
+
+if (config.url && config.cle && session) montrerAppli(); else montrerConnexion();
+</script>
+</body>
+</html>

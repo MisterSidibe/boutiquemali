@@ -2,10 +2,11 @@
 <html lang="fr">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://cdnjs.cloudflare.com; style-src 'self' 'unsafe-inline' https://cdnjs.cloudflare.com; img-src 'self' data: blob: https://*.tile.openstreetmap.org https://tile.openstreetmap.org https://cdnjs.cloudflare.com; connect-src https://*.supabase.co http://127.0.0.1:* http://localhost:*; base-uri 'none'; form-action 'none'; object-src 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://cdnjs.cloudflare.com; style-src 'self' 'unsafe-inline' https://cdnjs.cloudflare.com; img-src 'self' data: blob: https://*.tile.openstreetmap.org https://tile.openstreetmap.org https://cdnjs.cloudflare.com; connect-src https://*.supabase.co https://*.workers.dev http://127.0.0.1:* http://localhost:*; base-uri 'none'; form-action 'none'; object-src 'none'">
 <meta name="referrer" content="no-referrer">
 <script>if (window.top !== window.self) { try { window.top.location = window.self.location.href; } catch (e) { document.documentElement.style.display = "none"; } }</script>
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<script src="langues.js"></script>
 <title>Location de vélos, motos, voitures</title>
 <style>
   :root { --vert:#0F6E56; --vert2:#E1F5EE; --texte:#1d1d1b; --gris:#6b6b66; --bord:#e3e2dc; --fond:#f7f6f2; --rouge:#A32D2D; --rouge2:#FCEBEB; --ambre:#854F0B; --ambre2:#FAEEDA; }
@@ -65,6 +66,21 @@ const params = new URLSearchParams(location.search);
 const essai = params.get("serveur") && /^http:\/\/(127\.0\.0\.1|localhost)(:\d+)?$/.test(params.get("serveur"));
 const serveur = essai ? params.get("serveur") : SERVEUR;
 const cle = essai ? (params.get("cle") || CLE_ANON) : CLE_ANON;
+// Chemin vers le serveur : direct, ou par le RELAIS Cloudflare si l'opérateur bloque « supabase.co » (marche sans VPN).
+const RELAIS = essai ? (params.get("relais") || "") : "https://VOTRE-RELAIS.workers.dev";
+let routeServeur = null;
+function choisirRoute() {
+  if (routeServeur) return routeServeur;
+  const direct = serveur.replace(/\/+$/, ""), relais = /^https?:\/\//.test(RELAIS) && !RELAIS.includes("VOTRE-RELAIS") ? RELAIS.replace(/\/+$/, "") : "";
+  if (!relais) return (routeServeur = Promise.resolve(direct));
+  let memo = null; try { memo = JSON.parse(localStorage.getItem("bm_route") || "null"); } catch (e) { }
+  if (memo && memo.relais && Date.now() - memo.t < 6 * 3600e3) return (routeServeur = Promise.resolve(relais));
+  const ctl = new AbortController(), minuteur = setTimeout(() => ctl.abort(), 6000);
+  return (routeServeur = fetch(direct + "/rest/v1/", { headers: { apikey: cle }, signal: ctl.signal })
+    .then(() => direct, () => { try { localStorage.setItem("bm_route", JSON.stringify({ relais: 1, t: Date.now() })); } catch (e) { } return relais; })
+    .finally(() => clearTimeout(minuteur)));
+}
+async function bmFetch(chemin, options) { return fetch((await choisirRoute()) + chemin, options); }
 const slug = params.get("b");
 const TZ = "Africa/Bamako";
 const CAT = { VELO: ["Vélo", "🚲"], VELO_ELEC: ["Vélo électrique", "⚡"], MOTO: ["Moto", "🏍"], VOITURE: ["Voiture", "🚗"], AUTRE: ["Autre", "🛞"] };
@@ -73,7 +89,7 @@ function memoire(k, v) { try { if (v === undefined) return localStorage.getItem(
 const jeton = v => memoire("bm_jeton_" + slug, v);   // le même compte que la page de commande
 function el(tag, props, ...enfants) { const e = document.createElement(tag); Object.assign(e, props || {}); for (const x of enfants) if (x != null) e.append(x); return e; }
 async function rpc(fn, corps) {
-  const r = await fetch(serveur.replace(/\/+$/, "") + "/rest/v1/rpc/" + fn, { method: "POST",
+  const r = await bmFetch("/rest/v1/rpc/" + fn, { method: "POST",
     headers: { "apikey": cle, "Authorization": "Bearer " + cle, "Content-Type": "application/json" }, body: JSON.stringify(corps) });
   if (!r.ok) throw new Error("Le serveur ne répond pas. Vérifiez votre connexion internet.");
   return r.json();
