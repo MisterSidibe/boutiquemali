@@ -6,6 +6,7 @@
 <meta name="referrer" content="no-referrer">
 <script>if (window.top !== window.self) { try { window.top.location = window.self.location.href; } catch (e) { document.documentElement.style.display = "none"; } }</script>
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<script src="langues.js"></script>
 <title>Commander — BoutiqueMali</title>
 <style>
   :root { --vert:#0F6E56; --vert2:#E1F5EE; --vert3:#085041; --texte:#1d1d1b; --gris:#6b6b66; --bord:#e3e2dc; --fond:#f7f6f2; --rouge:#A32D2D; --ambre:#854F0B; --ambre2:#FAEEDA; }
@@ -297,7 +298,7 @@ const jeton = v => memoire("bm_jeton_" + slug, v);
 
 const f = n => new Intl.NumberFormat("fr-FR").format(Math.round(n)).replace(/\u202f|\u00a0/g, " ") + " F";
 const hh = d => { const s = d.toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit", timeZone: TZ }); return s.replace(":00", "h").replace(":", "h"); };
-const jourLong = d => { const j = d.toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "long", timeZone: TZ }); return j.charAt(0).toUpperCase() + j.slice(1); };
+const jourLong = d => { const j = d.toLocaleDateString(window.BM_LOC || "fr-FR", { weekday: "long", day: "numeric", month: "long", timeZone: TZ }); return j.charAt(0).toUpperCase() + j.slice(1); };
 const jourCle = d => d.toLocaleDateString("fr-CA", { timeZone: TZ });   // AAAA-MM-JJ
 const quand = (a, b) => jourLong(new Date(a)) + ", de " + hh(new Date(a)) + " à " + hh(new Date(b));
 const datePrevue = s => { const [y, m, d] = s.split("-").map(Number); return jourLong(new Date(Date.UTC(y, m - 1, d, 12))); };
@@ -398,7 +399,7 @@ function ouvrirCompte() {
   for (const c of moi.commandes) {
     const lib = (ETAPES.find(x => x[0] === c.statut) || [, c.statut === "ANNULEE" ? "Annulée" : c.statut === "EXPIREE" ? "Expirée (pas payée)" : c.statut])[1];
     const a = el("a", { href: "?b=" + encodeURIComponent(slug) + "&suivi=" + encodeURIComponent(c.suivi), textContent: "N°" + c.numero });
-    l.append(el("div", { className: "ligne" }, el("span", {}, a, " · " + new Date(c.cree_le).toLocaleDateString("fr-FR", { timeZone: TZ })), el("span", { className: "petit", textContent: lib + " · " + f(c.total) })));
+    l.append(el("div", { className: "ligne" }, el("span", {}, a, " · " + new Date(c.cree_le).toLocaleDateString(window.BM_LOC || "fr-FR", { timeZone: TZ })), el("span", { className: "petit", textContent: lib + " · " + f(c.total) })));
   }
   montrer("ecranCompte");
 }
@@ -704,7 +705,7 @@ function dessinerCreneaux() {
   if (!parJour.has(jourChoisi)) jourChoisi = parJour.keys().next().value;
   for (const [j, ks] of parJour) {
     const d = new Date(ks[0].debut);
-    const nom = j === auj ? "Aujourd'hui" : j === dem ? "Demain" : d.toLocaleDateString("fr-FR", { weekday: "short", day: "numeric", timeZone: TZ });
+    const nom = j === auj ? "Aujourd'hui" : j === dem ? "Demain" : d.toLocaleDateString(window.BM_LOC || "fr-FR", { weekday: "short", day: "numeric", timeZone: TZ });
     const b = el("button", { className: j === jourChoisi ? "choisi" : "", onclick: () => { jourChoisi = j; creneauChoisi = null; dessinerCreneaux(); } }, nom);
     jours.append(b);
   }
@@ -798,7 +799,7 @@ async function suivi(s) {
     ul.append(li);
   });
   const dernier = r.etapes.length ? r.etapes[r.etapes.length - 1] : null;
-  if (dernier && pos >= 0) ul.children[pos].append(el("small", { textContent: new Date(dernier.t).toLocaleString("fr-FR", { timeZone: TZ, day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }) }));
+  if (dernier && pos >= 0) ul.children[pos].append(el("small", { textContent: new Date(dernier.t).toLocaleString(window.BM_LOC || "fr-FR", { timeZone: TZ, day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }) }));
   $("sMotif").textContent = r.statut === "ANNULEE" ? "Commande annulée" + (r.motif ? " : " + r.motif : "") + "."
                             + (r.rembourser > 0 ? (r.rembourse ? " La boutique vous a rendu votre argent." : " Annulation acceptée : la boutique va vous rendre " + f(r.rembourser) + " (moins les frais de transfert de l'opérateur).") : "")
                             + " Contactez la boutique : " + (r.telephone || "")
@@ -825,7 +826,7 @@ async function suivi(s) {
                 : "Plus de 24 heures après la commande : c'est une demande, la boutique l'accepte ou la refuse.")) + argent;
   }
   if (r.statut === "RETOUR") $("sMotif").textContent = "Retour accepté : rapportez la marchandise avant le "
-      + new Date(r.retour_avant).toLocaleString("fr-FR", { timeZone: TZ, weekday: "long", day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" })
+      + new Date(r.retour_avant).toLocaleString(window.BM_LOC || "fr-FR", { timeZone: TZ, weekday: "long", day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" })
       + (r.zone_type === "retrait" ? " à " + r.zone : " à la boutique") + "." + (r.mode === "credit" ? " Votre dette sera alors annulée." : " On vous rendra alors " + f(r.rembourser) + " (moins les frais de transfert).");
   if (r.statut === "EN_LIVRAISON") { if (!$("sNom").value) $("sNom").value = r.client || ""; preparerSignature(); }
   const d = $("sDetail"); d.replaceChildren();
