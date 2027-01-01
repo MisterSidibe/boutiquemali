@@ -130,13 +130,14 @@
       <button data-m="ordo" id="oOrdo" class="cache">📷 Ordonnance</button>
     </div>
     <div id="mCatalogue">
-      <div class="carte" style="padding:10px"><input id="recherche" type="search" placeholder="Chercher un produit…" aria-label="Chercher un produit"></div>
+      <div class="carte" style="padding:10px"><input id="recherche" type="search" placeholder="🔍 Chercher : 3 lettres suffisent (sav, riz, sucr…)" aria-label="Chercher un produit"></div>
       <div class="carte" id="listeProduits"></div>
     </div>
     <div id="mListe" class="cache">
       <div class="carte">
         <p style="margin-top:0">Écrivez ce que vous voulez, comme vous le diriez au vendeur. La machine trouve les produits et les prix.</p>
         <textarea id="texteListe" rows="5" maxlength="1000" placeholder="ex. 2 riz 25 kg, 3 huile, sucre, 1 savon omo"></textarea>
+        <div id="sugListe" class="petit" aria-live="polite"></div>
         <button class="bouton" id="btTrouver" style="margin-top:10px">Trouver les prix</button>
       </div>
       <div class="carte cache" id="resultatListe"></div>
@@ -196,6 +197,10 @@
       <p class="petit">Vous avez 2 heures pour payer. Après le paiement, vous recevez un SMS avec un « ID » (référence de la transaction).</p>
       <label class="c" for="ref">Référence (ID) de la transaction</label><input id="ref" placeholder="ex. PP251225.1234.A12345" maxlength="60">
       <label class="c" for="payeur">Numéro qui a payé</label><input id="payeur" type="tel" inputmode="tel" maxlength="20">
+      <label class="c" for="payeurNom">Nom de la personne qui a payé <span class="petit">(si ce n'est pas vous : un parent, un ami…)</span></label>
+      <input id="payeurNom" maxlength="60" placeholder="ex. Fanta Diarra (ma sœur)">
+      <p class="petit">Payé avec <b>un autre numéro</b> que celui de votre compte ? Pas de problème : écrivez ce numéro et le nom de la personne.
+        La boutique saura que ce paiement est pour <b>votre</b> commande grâce à la référence (ID).</p>
       <div class="erreur" id="ePayer" role="alert"></div>
       <button class="bouton" id="jaiPaye" style="margin-top:12px">J'ai payé</button>
       <button class="bouton second" id="pVoirSuivi">Voir ma commande</button>
@@ -206,7 +211,7 @@
   <section id="ecranSuivi" class="cache">
     <div class="carte">
       <h2>Commande <span id="sNumero"></span></h2>
-      <p id="sQuand" style="margin:0"></p>
+      <p id="sQuand" style="margin:0"></p><div id="sPosition"></div>
       <ul class="etapes" id="sEtapes"></ul>
       <p id="sMotif" class="erreur"></p>
     </div>
@@ -261,6 +266,7 @@
   </section>
 
   <div id="erreurGenerale" class="carte vide cache"></div>
+  <div id="autresBoutiques" class="carte cache"></div>
 </main>
 <div id="barre"><div class="int"><div class="total"><span id="nbArticles"></span><b id="totalPanier"></b></div><button class="bouton" id="commander">Commander</button></div></div>
 
@@ -310,7 +316,7 @@ const ERREURS = { boutique: "Cette boutique n'existe pas (vérifiez le lien).", 
   connexion: "Reconnectez-vous.", mode: "Ce mode de paiement n'est pas disponible.", zone: "Choisissez où livrer.", creneau: "Ce créneau n'est plus disponible (il faut commander au moins 1 heure avant).",
   creneau_plein: "Ce créneau vient d'être rempli, choisissez-en un autre.", panier: "Votre commande est vide.", quantite: "Quantité incorrecte.",
   produit: "Un produit n'est plus en vente.", stock: "Il n'en reste plus assez.", trop_de_commandes: "Vous avez déjà 3 commandes en attente. Terminez-les d'abord.",
-  occupe: "La boutique reçoit beaucoup de commandes, réessayez plus tard.", liste_noire: "", credit: "", reference: "Écrivez la référence (ID) reçue par SMS.", ordonnance: "Ce médicament demande une ordonnance signée par un médecin : ajoutez sa photo.",
+  occupe: "La boutique reçoit beaucoup de commandes, réessayez plus tard.", liste_noire: "", credit: "", reference: "Écrivez la référence (ID) reçue par SMS.", payeur: "Écrivez le numéro qui a payé (8 chiffres).", ordonnance: "Ce médicament demande une ordonnance signée par un médecin : ajoutez sa photo.",
   photo: "La photo n'a pas pu être envoyée. Reprenez-la.", signature: "Signez dans le cadre.", etape: "Cette commande ne peut plus être changée.", introuvable: "Commande introuvable." };
 function message(r) { if (r.erreur === "credit") return r.disponible > 0 ? "Votre crédit ne suffit pas : encore " + f(r.disponible) + " possible. Retirez des articles ou payez par mobile money." : "Le paiement à crédit est réservé aux clients fidèles choisis par la boutique."; if (r.erreur === "liste_noire") return "Vous avez annulé un paiement : vous devez " + f(r.credit) + " à la boutique. Payez votre dette pour commander à nouveau."; if (r.erreur === "stock") return "Il ne reste que " + r.reste + " « " + r.nom + " »."; if (r.erreur === "pin" && r.reste !== undefined) return "Code secret incorrect (encore " + r.reste + " essai(s))."; return ERREURS[r.erreur] || ("Erreur : " + r.erreur); }
 const ECRANS = ["ecranAccueil","ecranVerif","ecranProduits","ecranCommande","ecranPayer","ecranSuivi","ecranCompte","erreurGenerale"];
@@ -402,11 +408,43 @@ function choisirMode(m) {
   for (const b of $("modes").children) b.classList.toggle("actif", b.dataset.m === m);
   $("mCatalogue").classList.toggle("cache", m !== "catalogue"); $("mListe").classList.toggle("cache", m !== "liste"); $("mOrdo").classList.toggle("cache", m !== "ordo");
 }
+// ---------- Recherche « comme on parle » (même règle que la caisse) : 3 lettres suffisent, sans accents, petites fautes ----------
+function normRech(s) {
+  return sansAccents(s || "").replace(/[^a-z0-9]+/g, " ").trim()
+    .replace(/(\d) (kg|g|gr|l|cl|ml|m|cm|mm|pcs|pc)\b/g, "$1$2").replace(/ +/g, " ");
+}
+function procheRech(a, b, max) {
+  let av = Array.from({ length: b.length + 1 }, (_, j) => j);
+  for (let i = 1; i <= a.length; i++) {
+    const ic = [i]; let mini = i;
+    for (let j = 1; j <= b.length; j++) { ic[j] = Math.min(ic[j - 1] + 1, av[j] + 1, av[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1)); mini = Math.min(mini, ic[j]); }
+    if (mini > max) return false; av = ic;
+  }
+  return av[b.length] <= max;
+}
+function noteMotRech(w, t, ms) {
+  if (ms.includes(w)) return 10;
+  if (ms.some(m => m.startsWith(w))) return 8;
+  if (t.includes(w)) return 6;
+  if (w.length >= 3 && ms.some(m => m.length >= 3 && m.startsWith(w.slice(0, 3)) && procheRech(w, m.slice(0, Math.min(m.length, w.length)), w.length >= 6 ? 2 : 1))) return 4;
+  if (w.length >= 4 && ms.some(m => Math.abs(m.length - w.length) <= 1 && procheRech(w, m, w.length >= 7 ? 2 : 1))) return 3;
+  return 0;
+}
+function noteRech(texte, recherche) {
+  const q = normRech(recherche); if (!q) return 1;
+  const t = normRech(texte), ms = t.split(" "); let total = 0;
+  for (const w of q.split(" ")) { const n = noteMotRech(w, t, ms); if (!n) return 0; total += n; }
+  return total + (t.startsWith(q) ? 5 : 0);
+}
+function filtrerProduits(recherche) {
+  return cat.produits.map(p => ({ p, n: noteRech(p.nom + " " + (p.code || ""), recherche) })).filter(x => x.n > 0).sort((a, b) => b.n - a.n).map(x => x.p);
+}
 function dessinerProduits() {
-  const q = sansAccents($("recherche").value.trim()), liste = $("listeProduits");
+  const q = $("recherche").value.trim(), liste = $("listeProduits");
   liste.replaceChildren();
-  const ps = cat.produits.filter(p => !q || sansAccents(p.nom).includes(q));
-  if (!ps.length) liste.append(el("div", { className: "vide", textContent: q ? "Aucun produit trouvé. Essayez « Écrire ma liste »." : "Aucun produit disponible pour le moment." }));
+  const ps = q ? filtrerProduits(q) : cat.produits;
+  if (q && ps.length) liste.append(el("div", { className: "petit", style: "padding:4px 2px", textContent: ps.length + " produit(s) pour « " + q + " »" }));
+  if (!ps.length) liste.append(el("div", { className: "vide", textContent: q ? "Aucun produit trouvé pour « " + q + " ». Essayez avec 3 lettres (ex. « sav » pour savon), ou « Écrire ma liste »." : "Aucun produit disponible pour le moment." }));
   for (const p of ps) {
     const o = el("output", { textContent: panier[p.code] || 0 });
     const moins = el("button", { textContent: "−", onclick: () => { const v = (panier[p.code] || 0) - 1; if (v <= 0) delete panier[p.code]; else panier[p.code] = v; o.textContent = panier[p.code] || 0; majBarre(); } });
@@ -451,9 +489,11 @@ function reconnaitre(texte) {
     const scores = cat.produits.map(p => {
       const pm = mots(p.nom).map(racine);
       const trouves = cles.filter(c => pm.some(x => proche(c, x) || (/^\d+$/.test(c) && x.startsWith(c)))).length;
-      return { p, s: trouves / cles.length + trouves * 0.01 - p.nom.length * 0.0001, trouves };
-    }).filter(x => x.trouves > 0 && x.s >= 0.5).sort((a, b) => b.s - a.s);
-    res.push({ texte: t, qte: Math.min(Math.max(qte, 1), 999), choix: scores.slice(0, 4).map(x => x.p) });
+      // + la recherche « 3 lettres » : « savo » → Savon, « riz » → tous les riz (25, 50, 100 kg…)
+      const n = noteRech(p.nom, ws.filter(w => !VIDES.has(w)).join(" ")) || Math.max(0, ...ws.filter(w => !VIDES.has(w) && w.length >= 3).map(w => noteRech(p.nom, w))) / 2;
+      return { p, s: Math.max(trouves / cles.length + trouves * 0.01, n / 10) - p.nom.length * 0.0001, trouves: trouves || (n > 0 ? 1 : 0) };
+    }).filter(x => x.trouves > 0 && x.s >= 0.3).sort((a, b) => b.s - a.s);
+    res.push({ texte: t, qte: Math.min(Math.max(qte, 1), 999), choix: scores.slice(0, 8).map(x => x.p) });
   }
   return res;
 }
@@ -518,12 +558,95 @@ function lireImage(fichier) {
 }
 
 // ---------- D. commander ----------
+// Position GPS de la boutique de retrait (« … (GPS 12.730950,-7.952361) ») → texte sans les chiffres + lien vers la carte.
+function gpsDe(adresse) {
+  const m = /(?:\(?\s*GPS\s*|@\s*)(-?\d{1,2}\.\d+)\s*,\s*(-?\d{1,3}\.\d+)\s*\)?/i.exec(adresse || "");
+  if (!m) return { texte: adresse || "", lien: null };
+  return { texte: (adresse.slice(0, m.index) + adresse.slice(m.index + m[0].length)).replace(/[\s,;-]+$/, "").trim(),
+           lat: parseFloat(m[1]), lon: parseFloat(m[2]),
+           lien: "https://www.google.com/maps/search/?api=1&query=" + m[1] + "," + m[2] };
+}
+// Les boutons sous l'adresse : voir la boutique sur la carte, et la suivre pas à pas (le GPS du téléphone marche SANS internet).
+function boutonsPosition(nom, g) {
+  const z = el("div", { className: "position", style: "margin-top:8px;display:flex;flex-direction:column;gap:6px" });
+  z.append(el("a", { href: g.lien, target: "_blank", rel: "noopener", className: "bouton", style: "text-align:center;text-decoration:none",
+                     textContent: "📍 Voir la position de la boutique" }));
+  const b = el("button", { type: "button", className: "bouton", style: "background:#0b7a3e", textContent: "🧭 Suivre la position jusqu'à la boutique" });
+  b.onclick = () => guider(nom, g.lat, g.lon); z.append(b);
+  z.append(el("a", { href: "https://www.google.com/maps/dir/?api=1&travelmode=walking&destination=" + g.lat + "," + g.lon, target: "_blank", rel: "noopener",
+                     className: "petit", textContent: "Itinéraire Google Maps (avec internet)" }));
+  if (/Android/i.test(navigator.userAgent))
+    z.append(el("a", { href: "geo:" + g.lat + "," + g.lon + "?q=" + g.lat + "," + g.lon + "(" + encodeURIComponent(nom) + ")", className: "petit", textContent: "Ouvrir dans une autre appli de carte" }));
+  z.append(el("p", { className: "petit", style: "margin:0", textContent: "Sans internet : ouvrez cette page AVANT de partir et laissez-la ouverte. La flèche 🧭 utilise seulement le GPS du téléphone." }));
+  return z;
+}
+function carte(lien) { return el("a", { href: lien, target: "_blank", rel: "noopener", textContent: "📍 Voir sur la carte (itinéraire)", style: "display:inline-block;margin-top:6px;font-weight:bold" }); }
+function infoLieu(l) {
+  const g = gpsDe(l.adresse), z = $("infoRetrait");
+  z.replaceChildren("À retirer à " + l.nom + (g.texte ? " : " + g.texte : "") + ". Pas de transport.");
+  if (g.lien) z.append(boutonsPosition(l.nom, g));
+}
+// Le guide : une grande flèche qui montre la boutique et la distance qui baisse. GPS seulement : marche sans données internet.
+let guide = null;
+function guider(nom, lat, lon) {
+  fermerGuide();
+  const fleche = el("div", { textContent: "⬆", style: "font-size:120px;line-height:1;transition:transform .3s;color:#0b7a3e" });
+  const dist = el("div", { style: "font-size:34px;font-weight:bold", textContent: "…" });
+  const info = el("div", { className: "petit", style: "max-width:320px", textContent: "Recherche de votre position (GPS)… Mettez-vous dehors si c'est long." });
+  const boussole = el("button", { type: "button", className: "lien", textContent: "Activer la boussole (la flèche tourne avec le téléphone)" });
+  const fermer = el("button", { type: "button", className: "bouton", textContent: "Fermer", style: "max-width:240px" });
+  const fond = el("div", { role: "dialog", ariaLabel: "Suivre la position jusqu'à la boutique",
+      style: "position:fixed;inset:0;background:#fff;z-index:9999;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:20px;text-align:center" },
+    el("div", { style: "font-size:20px;font-weight:bold", textContent: "📍 " + nom }), fleche, dist, info, boussole, fermer);
+  document.body.append(fond);
+  guide = { fond, cap: null, ici: null, montre: null };
+  const DIRS = ["le nord", "le nord-est", "l'est", "le sud-est", "le sud", "le sud-ouest", "l'ouest", "le nord-ouest"];
+  const dessiner = () => {
+    if (!guide || !guide.ici) return;
+    const [la, lo] = guide.ici, R = 6371000, r = Math.PI / 180;
+    const d = 2 * R * Math.asin(Math.sqrt(Math.sin((lat - la) * r / 2) ** 2 + Math.cos(la * r) * Math.cos(lat * r) * Math.sin((lon - lo) * r / 2) ** 2));
+    const y = Math.sin((lon - lo) * r) * Math.cos(lat * r), x = Math.cos(la * r) * Math.sin(lat * r) - Math.sin(la * r) * Math.cos(lat * r) * Math.cos((lon - lo) * r);
+    const azimut = (Math.atan2(y, x) / r + 360) % 360;
+    if (d < 30) { fleche.textContent = "✅"; fleche.style.transform = "none"; dist.textContent = "Vous êtes arrivé !"; info.textContent = "La boutique est ici, à moins de 30 m."; return; }
+    fleche.textContent = "⬆";
+    dist.textContent = d < 1000 ? Math.round(d / 5) * 5 + " m" : (d / 1000).toFixed(1).replace(".", ",") + " km";
+    const sens = "La boutique est vers " + DIRS[Math.round(azimut / 45) % 8] + ".";
+    if (guide.cap !== null) { fleche.style.transform = "rotate(" + (azimut - guide.cap) + "deg)"; info.textContent = sens + " Marchez dans le sens de la flèche."; }
+    else { fleche.style.transform = "rotate(" + azimut + "deg)"; info.textContent = sens + " (Sans boussole : la flèche montre la direction quand le haut du téléphone est tourné vers le nord. En marchant, elle se règle toute seule.)"; }
+  };
+  const orient = e => {
+    const c = typeof e.webkitCompassHeading === "number" ? e.webkitCompassHeading : (e.absolute && typeof e.alpha === "number" ? (360 - e.alpha) % 360 : null);
+    if (c !== null && guide) { guide.cap = c; dessiner(); }
+  };
+  guide.orient = orient;
+  const ecouter = () => { window.addEventListener("deviceorientationabsolute", orient); window.addEventListener("deviceorientation", orient); boussole.textContent = "Boussole activée ✓"; };
+  boussole.onclick = async () => {
+    try { if (typeof DeviceOrientationEvent !== "undefined" && typeof DeviceOrientationEvent.requestPermission === "function") { if (await DeviceOrientationEvent.requestPermission() !== "granted") return boussole.textContent = "Boussole refusée."; } ecouter(); }
+    catch (_) { boussole.textContent = "Pas de boussole sur ce téléphone."; }
+  };
+  if (!(typeof DeviceOrientationEvent !== "undefined" && typeof DeviceOrientationEvent.requestPermission === "function")) ecouter();
+  fermer.onclick = fermerGuide;
+  if (!navigator.geolocation) { info.textContent = "Ce téléphone ne donne pas sa position. Utilisez « Voir la position de la boutique »."; return; }
+  guide.montre = navigator.geolocation.watchPosition(p => {
+    if (!guide) return;
+    guide.ici = [p.coords.latitude, p.coords.longitude];
+    if (guide.cap === null && p.coords.speed > 0.7 && p.coords.heading !== null && !isNaN(p.coords.heading)) guide.capMarche = p.coords.heading;
+    if (guide.cap === null && guide.capMarche != null) { guide.cap = guide.capMarche; dessiner(); guide.cap = null; } else dessiner();
+  }, e => { if (guide) info.textContent = e.code === 1 ? "Autorisez la localisation (position) pour cette page dans les réglages du navigateur, puis réessayez." : "Position GPS pas encore trouvée… restez dehors, ça peut prendre une minute."; },
+  { enableHighAccuracy: true, maximumAge: 3000, timeout: 60000 });
+}
+function fermerGuide() {
+  if (!guide) return;
+  if (guide.montre !== null) navigator.geolocation.clearWatch(guide.montre);
+  window.removeEventListener("deviceorientationabsolute", guide.orient); window.removeEventListener("deviceorientation", guide.orient);
+  guide.fond.remove(); guide = null;
+}
 function lieuChoisi() { return (cat.boutique.lieux || []).find(l => l.nom === $("lieu").value); }
 function zoneChoisie() { return retraitChoisi ? (lieuChoisi() ? { nom: "RETRAIT:" + lieuChoisi().nom, prix: 0, type: "retrait", jours: 0 } : null) : cat.zones.find(z => z.nom === $("zone").value); }
 function majLieu() {
   const l = lieuChoisi();
   $("infoRetrait").classList.toggle("cache", !retraitChoisi || !l);
-  if (l) $("infoRetrait").textContent = "À retirer à " + l.nom + " : " + l.adresse + ". Pas de transport.";
+  if (l) infoLieu(l);
   memoire("bm_lieu_" + slug, $("lieu").value);
   dessinerRecap(); dessinerCreneaux();
 }
@@ -532,11 +655,11 @@ function choisirRetrait(oui) {
   $("oLivrer").classList.toggle("actif", !oui); $("oRetrait").classList.toggle("actif", oui);
   $("blocZone").classList.toggle("cache", oui);
   const lieux = cat.boutique.lieux || [], sel = $("lieu"), avant = sel.value || memoire("bm_lieu_" + slug);
-  sel.replaceChildren(...(lieux.length > 1 ? [new Option("— choisir la boutique —", "")] : []), ...lieux.map(l => new Option(l.nom + " — " + l.adresse, l.nom)));
+  sel.replaceChildren(...(lieux.length > 1 ? [new Option("— choisir la boutique —", "")] : []), ...lieux.map(l => new Option(l.nom + " — " + gpsDe(l.adresse).texte, l.nom)));
   if (lieux.some(l => l.nom === avant)) sel.value = avant;
   $("blocLieu").classList.toggle("cache", !oui || lieux.length < 2);
   $("infoRetrait").classList.toggle("cache", !oui || !lieuChoisi());
-  if (lieuChoisi()) $("infoRetrait").textContent = "À retirer à " + lieuChoisi().nom + " : " + lieuChoisi().adresse + ". Pas de transport.";
+  if (lieuChoisi()) infoLieu(lieuChoisi());
   $("repere").parentNode && ($("lRepere").classList.toggle("cache", oui), $("repere").classList.toggle("cache", oui));
   $("lTel").textContent = oui ? "Votre téléphone (si la boutique doit vous joindre)" : "Téléphone à appeler à la livraison";
   $("pTel").classList.toggle("cache", oui);
@@ -639,13 +762,14 @@ async function valider() {
 function ouvrirPayer(numero, total, mode, payerAu, s) {
   commande = { suivi: s };
   $("pNumero").textContent = "N°" + numero; $("pMontant").textContent = f(total); $("pMode").textContent = MODES[mode] || mode;
-  $("pNumeroMarchand").textContent = payerAu || "—"; $("payeur").value = moi ? moi.tel : ""; $("ref").value = ""; $("ePayer").textContent = "";
+  $("pNumeroMarchand").textContent = payerAu || "—"; $("payeur").value = moi ? moi.tel : ""; $("payeurNom").value = ""; $("ref").value = ""; $("ePayer").textContent = "";
   montrer("ecranPayer");
 }
 async function jaiPaye() {
   const e = $("ePayer"); e.textContent = "";
   if ($("ref").value.trim().length < 4) return e.textContent = "Écrivez la référence (ID) reçue par SMS après le paiement.";
-  const r = await rpc("bel_declarer", { p_suivi: commande.suivi, p_ref: $("ref").value.trim(), p_payeur: $("payeur").value });
+  if ($("payeur").value.replace(/\D/g, "").length < 8) return e.textContent = "Écrivez le numéro qui a payé (8 chiffres).";
+  const r = await rpc("bel_declarer", { p_suivi: commande.suivi, p_ref: $("ref").value.trim(), p_payeur: $("payeur").value, p_payeur_nom: $("payeurNom").value.trim() });
   if (r.erreur) return e.textContent = message(r);
   await suivi(commande.suivi);
 }
@@ -656,10 +780,12 @@ async function suivi(s) {
   const r = await rpc("bel_suivi", { p_suivi: s });
   if (r.erreur) return erreurGenerale(message(r));
   $("titre").textContent = r.boutique; $("sNumero").textContent = "N°" + r.numero;
-  $("sQuand").textContent = r.zone_type === "retrait" ? "À retirer à " + r.zone + (r.adresse_retrait ? " (" + r.adresse_retrait + ")" : "") + (r.creneau_debut ? " : " + quand(r.creneau_debut, r.creneau_fin) : "")
+  const gR = gpsDe(r.adresse_retrait);
+  $("sQuand").textContent = r.zone_type === "retrait" ? "À retirer à " + r.zone + (gR.texte ? " (" + gR.texte + ")" : "") + (r.creneau_debut ? " : " + quand(r.creneau_debut, r.creneau_fin) : "")
                           : r.zone_type === "region" ? "Livraison à " + r.zone + (r.date_prevue ? ", prévue vers le " + datePrevue(r.date_prevue) : "")
                           : r.creneau_debut ? "Livraison : " + quand(r.creneau_debut, r.creneau_fin) + " — " + r.zone : "";
   if (r.tel_livraison) $("sQuand").textContent += r.zone_type === "retrait" ? " · la boutique vous joindra au " + r.tel_livraison : " · le livreur appellera le " + r.tel_livraison;
+  $("sPosition").replaceChildren(); if (r.zone_type === "retrait" && gR.lien) $("sPosition").append(boutonsPosition(r.zone, gR));
   const ul = $("sEtapes"); ul.replaceChildren();
   const avecChiffrage = r.etapes.some(x => /Prix envoyés|liste écrite|ordonnance/.test(x.action)) || r.statut === "A_CHIFFRER" || r.statut === "A_CONFIRMER";
   const etapes = ETAPES.filter(x => (avecChiffrage || !["A_CHIFFRER", "A_CONFIRMER"].includes(x[0])) && (x[0] !== "RETOUR" || r.statut === "RETOUR")
@@ -767,8 +893,22 @@ async function charger() {
   if (sante) $("soustitre").textContent = (r.boutique.type === "hopital" ? "Pharmacie de l'hôpital" : "Pharmacie") + " · commandez, envoyez votre ordonnance";
   for (const c of Object.keys(panier)) { const p = cat.produits.find(x => x.code === c); if (!p) delete panier[c]; else if (panier[c] > p.stock) panier[c] = p.stock; }
   remplirZones($("iZone"), $("iZone").value);
-  dessinerProduits(); majBarre();
+  dessinerProduits(); majBarre(); dessinerAutres();
   return true;
+}
+// « Nos autres boutiques » : les autres vitrines du même propriétaire (chacune avec son nom, ses produits, son lieu).
+function dessinerAutres() {
+  const z = $("autresBoutiques"), autres = (cat.boutique.autres || []).filter(o => o && o.slug && o.nom);
+  z.replaceChildren(); z.classList.toggle("cache", !autres.length);
+  if (!autres.length) return;
+  z.append(el("h2", { textContent: "Nos autres boutiques" }));
+  for (const o of autres) {
+    const u = new URL(location.pathname, location.origin); u.searchParams.set("b", o.slug);
+    if (essai) { u.searchParams.set("serveur", serveur); u.searchParams.set("cle", cle); }
+    const ic = o.type === "pharmacie" ? "💊" : o.type === "hopital" ? "🏥" : "🏪", lieu = o.lieu ? gpsDe(o.lieu).texte : "";
+    z.append(el("a", { href: u.toString(), className: "bouton second", style: "display:block;text-align:left;text-decoration:none;margin-top:8px" },
+      el("div", { textContent: ic + " " + o.nom + "  →" }), ...(lieu ? [el("div", { className: "petit", textContent: "📍 " + lieu })] : [])));
+  }
 }
 
 // ---------- branchements ----------
@@ -803,6 +943,23 @@ $("btDeconnexion").onclick = () => { jeton(null); moi = null; montrer("ecranAccu
 for (const b of $("modes").children) b.onclick = () => choisirMode(b.dataset.m);
 $("recherche").oninput = dessinerProduits;
 $("btTrouver").onclick = trouverPrix;
+// Pendant qu'il écrit sa liste : les produits qui ressemblent au DERNIER mot tapé (3 lettres minimum), avec le prix, à ajouter d'un geste.
+$("texteListe").oninput = () => {
+  const zone = $("sugListe"); zone.replaceChildren();
+  const bout = ($("texteListe").value.split(/[\n,;+]/).pop() || "").trim();
+  const mot = bout.split(/\s+/).filter(w => w.length >= 3 && !/^\d+$/.test(w)).pop();
+  if (!mot || !cat) return;
+  const ps = filtrerProduits(bout.replace(/^\d+\s*/, "")).slice(0, 8);
+  const liste = ps.length ? ps : filtrerProduits(mot).slice(0, 8);
+  if (!liste.length) { zone.textContent = "Pas encore de produit pour « " + mot + " » : la boutique lira votre liste."; return; }
+  zone.append(el("div", { textContent: "Vous cherchez peut-être :", style: "margin:6px 0 2px" }));
+  for (const p of liste) {
+    const b = el("button", { className: "lien", type: "button", textContent: "＋ " + p.nom + " — " + f(p.prix), style: "display:block;text-align:left;padding:4px 0" });
+    b.onclick = () => { panier[p.code] = Math.min((panier[p.code] || 0) + 1, p.stock); dessinerProduits(); majBarre();
+      b.textContent = "✓ " + p.nom + " ajouté (" + panier[p.code] + ")"; };
+    zone.append(b);
+  }
+};
 $("fichierOrdo").onchange = async () => {
   $("eOrdo").textContent = "";
   const fi = $("fichierOrdo").files[0]; if (!fi) return;
